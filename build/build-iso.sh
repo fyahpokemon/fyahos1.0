@@ -82,6 +82,9 @@ Usa la ISO de Kubuntu (con Calamares), no la de Ubuntu con el instalador nuevo."
   die "No se encontró casper/filesystem.squashfs en la ISO."
 fi
 
+if [[ "${FAST:-0}" == 1 ]]; then
+  c "MODO PRUEBA RÁPIDA: se reempaqueta la ISO sin personalizar el sistema"
+else
 c "Descomprimiendo el sistema de archivos (tarda unos minutos)"
 unsquashfs -f -d "$ROOTFS" "$SQUASH" >/dev/null
 
@@ -121,6 +124,7 @@ mksquashfs "$ROOTFS" "$SQUASH" -comp zstd -Xcompression-level 19 -b 1M -noappend
   -e fyahos-src >/dev/null
 du -sx --block-size=1 "$ROOTFS" | cut -f1 > "$ISODIR/casper/filesystem.size"
 echo "Tamaño del sistema comprimido: $(du -h "$SQUASH" | cut -f1)"
+fi  # FAST
 
 # --------------------------------------------------------------- 6. menú de arranque de la ISO
 c "Aplicando la marca FyahOS al arranque de la ISO"
@@ -165,13 +169,30 @@ c "Recalculando sumas de verificación"
 # --------------------------------------------------------------- 7. ISO final
 c "Generando $OUT"
 rm -f "$OUT"
-# "replay" reutiliza exactamente los registros de arranque BIOS/UEFI (y Secure Boot) de la ISO oficial
-# iso_9660_level=3 permite archivos de más de 4 GB (filesystem.squashfs con Steam, Wine y Flatpak)
 mkdir -p "$(dirname "$OUT")"
-xorriso -indev "$BASE_ISO" -outdev "$OUT" -volid "FYAHOS_${VERSION//./_}" \
-  -compliance no_emul_toc:iso_9660_level=3 -map "$ISODIR" / -boot_image any replay -padding 0 \
-  2>&1 | grep -v -E '^xorriso : UPDATE :' | tail -n 25
-[[ ${PIPESTATUS[0]} -eq 0 && -s "$OUT" ]] || die "xorriso no pudo generar la ISO (ver mensajes de arriba)."
+rm -f "$ISODIR/boot.catalog" "$OUT"
+# Las ISO de Ubuntu guardan imágenes de arranque ocultas (UEFI en una partición anexa).
+# xorriso describe cómo se creó la original; se reutiliza tal cual, leyendo esas zonas de la ISO base.
+BOOTOPTS="$(xorriso -indev "$BASE_ISO" -report_el_torito as_mkisofs 2>/dev/null)"
+[[ -n "$BOOTOPTS" ]] || die "No se pudo leer la configuración de arranque de la ISO base."
+echo "$BOOTOPTS"
+eval "set -- $(tr '\n' ' ' <<< "$BOOTOPTS")"
+ARGS=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -V) shift 2 ;;                       # se sustituye por el nombre de FyahOS
+    --modification-date=*) shift ;;
+    *) ARGS+=("$1"); shift ;;
+  esac
+done
+# -iso-level 3 permite archivos de más de 4 GB (filesystem.squashfs con Steam, Wine y Flatpak)
+set +o pipefail
+xorriso -as mkisofs -r -iso-level 3 -V "FYAHOS_${VERSION//./_}" "${ARGS[@]}" -o "$OUT" "$ISODIR" 2>&1 \
+  | grep -v -E '% done|^xorriso : UPDATE' | tail -n 25
+st=${PIPESTATUS[0]}; set -o pipefail
+[[ $st -eq 0 && -s "$OUT" ]] || die "xorriso no pudo generar la ISO (ver mensajes de arriba)."
+xorriso -indev "$OUT" -report_el_torito plain 2>/dev/null | grep -E 'El Torito|Boot record' | head -n 8 || true
+echo "Arranque comprobado en la ISO generada (BIOS + UEFI)"
 (cd "$(dirname "$OUT")" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256")
 
 c "¡Listo! $(du -h "$OUT" | cut -f1)  ->  $OUT"

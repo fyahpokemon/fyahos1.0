@@ -16,7 +16,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  prueba-rapida:
+    name: Prueba rápida (reempaquetar sin personalizar)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar herramientas
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q squashfs-tools xorriso wget rsync librsvg2-bin
+      - name: Reempaquetar la ISO base
+        run: |
+          set -o pipefail
+          sudo FAST=1 WORK=/mnt/fyahos/work OUT=/mnt/fyahos/prueba.iso bash build/build-iso.sh 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Mostrar el error
+        if: failure()
+        run: |
+          f="$RUNNER_TEMP/build.log"
+          [ -f "$f" ] || exit 0
+          cola=$(sed 's/\x1b\[[0-9;]*m//g' "$f" | grep -av '^\(Get\|Hit\|Ign\)' | tail -n 40 | sed 's/%/%25/g' | sed -z 's/\n/%0A/g')
+          echo "::error title=Final del registro::$cola"
+
   iso:
+    needs: prueba-rapida
     runs-on: ubuntu-24.04
     timeout-minutes: 340
     steps:
