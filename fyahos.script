@@ -1,0 +1,59 @@
+# FyahOS — animación de arranque: logo con brillo que late y barra de progreso
+Window.SetBackgroundTopColor(0.043, 0.027, 0.031);
+Window.SetBackgroundBottomColor(0.07, 0.02, 0.02);
+
+sw = Window.GetWidth(); sh = Window.GetHeight();
+logo_img = Image("logo.png");
+scale = Math.Min(sh * 0.30 / logo_img.GetHeight(), 1);
+logo_img = logo_img.Scale(logo_img.GetWidth() * scale, logo_img.GetHeight() * scale);
+glow_img = Image("glow.png").Scale(logo_img.GetWidth() * 1.6, logo_img.GetWidth() * 1.6);
+
+glow = Sprite(glow_img);
+glow.SetX(sw / 2 - glow_img.GetWidth() / 2);
+glow.SetY(sh * 0.45 - glow_img.GetHeight() / 2);
+glow.SetZ(1);
+
+logo = Sprite(logo_img);
+logo.SetX(sw / 2 - logo_img.GetWidth() / 2);
+logo.SetY(sh * 0.45 - logo_img.GetHeight() / 2);
+logo.SetZ(2);
+
+bar_w = 220; bar_y = sh * 0.45 + logo_img.GetHeight() / 2 + 50;
+track = Sprite(Image("track.png").Scale(bar_w, 4));
+track.SetX(sw / 2 - bar_w / 2); track.SetY(bar_y); track.SetZ(3);
+fill_img = Image("fill.png");
+fill = Sprite(); fill.SetX(sw / 2 - bar_w / 2); fill.SetY(bar_y); fill.SetZ(4);
+
+t = 0;
+fun refresh() {
+  t++;
+  glow.SetOpacity(0.55 + 0.35 * Math.Sin(t / 18));
+}
+Plymouth.SetRefreshFunction(refresh);
+
+fun progress(duration, p) {
+  w = Math.Int(bar_w * p);
+  if (w > 0) fill.SetImage(fill_img.Scale(w, 4));
+}
+Plymouth.SetBootProgressFunction(progress);
+
+# ---- contraseña (disco cifrado)
+msg = Sprite(); msg.SetZ(10);
+bullets = Sprite(); bullets.SetZ(10);
+fun password(prompt, n) {
+  m = Image.Text(prompt, 0.93, 0.9, 0.9);
+  msg.SetImage(m); msg.SetX(sw / 2 - m.GetWidth() / 2); msg.SetY(bar_y + 40);
+  s = ""; for (i = 0; i < n; i++) s = s + "● ";
+  b = Image.Text(s, 0.89, 0.32, 0.12);
+  bullets.SetImage(b); bullets.SetX(sw / 2 - b.GetWidth() / 2); bullets.SetY(bar_y + 70);
+  msg.SetOpacity(1); bullets.SetOpacity(1);
+}
+fun normal() { msg.SetOpacity(0); bullets.SetOpacity(0); }
+Plymouth.SetDisplayPasswordFunction(password);
+Plymouth.SetDisplayNormalFunction(normal);
+
+fun message(text) {
+  m = Image.Text(text, 0.7, 0.66, 0.66);
+  msg.SetImage(m); msg.SetX(sw / 2 - m.GetWidth() / 2); msg.SetY(sh - 60); msg.SetOpacity(1);
+}
+Plymouth.SetMessageFunction(message);

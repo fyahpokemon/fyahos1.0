@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "FyahOS" }],
+        "Category": "",
+        "Description": "Escritorio de FyahOS: oscuro, rojo fuego y con la barra centrada al estilo Windows 11",
+        "Id": "org.fyahos.desktop",
+        "License": "GPL-2.0+",
+        "Name": "FyahOS",
+        "Version": "1.0"
+    },
+    "X-Plasma-APIVersion": "2",
+    "X-Plasma-MainScript": "defaults"
+}

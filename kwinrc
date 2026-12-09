@@ -1,0 +1,17 @@
+[Compositing]
+# Permite "tearing" en juegos a pantalla completa: menor latencia de entrada (como en Windows)
+AllowTearing=true
+
+[Plugins]
+blurEnabled=true
+contrastEnabled=true
+slidingpopupsEnabled=true
+
+[Windows]
+Placement=Centered
+
+[org.kde.kdecoration2]
+library=org.kde.breeze
+theme=Breeze
+ButtonsOnLeft=
+ButtonsOnRight=IAX

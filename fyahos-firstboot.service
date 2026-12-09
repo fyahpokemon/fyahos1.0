@@ -1,0 +1,17 @@
+[Unit]
+Description=FyahOS — escaneo de hardware y optimización del primer arranque
+After=network-online.target systemd-udev-settle.service
+Wants=network-online.target
+Before=display-manager.service
+ConditionPathExists=!/var/lib/fyahos/optimizer/state.json
+# No se ejecuta en la sesión live del instalador
+ConditionKernelCommandLine=!boot=casper
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/fyah-optimizer-helper auto
+TimeoutStartSec=15min
+StandardOutput=journal
+
+[Install]
+WantedBy=multi-user.target

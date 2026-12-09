@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=FyahOS Optimizer
+GenericName=Optimizador del sistema
+Comment=Analiza tu hardware y ajusta el sistema para jugar
+Exec=fyah-optimizer
+Icon=fyahos
+Terminal=false
+Categories=System;Settings;Game;
+Keywords=rendimiento;juegos;fps;optimizar;hardware;

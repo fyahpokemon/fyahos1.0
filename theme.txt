@@ -1,0 +1,41 @@
+# FyahOS — tema de GRUB
+title-text: ""
+desktop-image: "background.png"
+desktop-color: "#0B0708"
+terminal-font: "DejaVu Sans Regular 18"
+
++ boot_menu {
+  left = 30%
+  top = 46%
+  width = 40%
+  height = 34%
+  item_font = "DejaVu Sans Regular 18"
+  item_color = "#BDB5B2"
+  selected_item_color = "#FFFFFF"
+  selected_item_pixmap_style = "select_*.png"
+  item_height = 36
+  item_padding = 12
+  item_spacing = 6
+  scrollbar = false
+}
+
++ label {
+  top = 88%
+  left = 0
+  width = 100%
+  align = "center"
+  id = "__timeout__"
+  text = "Arrancando FyahOS en %d s"
+  color = "#8C7F7B"
+  font = "DejaVu Sans Regular 18"
+}
+
++ label {
+  top = 93%
+  left = 0
+  width = 100%
+  align = "center"
+  text = "↑ ↓ elegir   ·   Intro arrancar   ·   E editar"
+  color = "#5F5552"
+  font = "DejaVu Sans Regular 18"
+}

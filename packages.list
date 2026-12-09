@@ -1,0 +1,46 @@
+# Paquetes obligatorios de FyahOS (Ubuntu 26.04 LTS). Si uno falta, la construcción se detiene.
+
+# --- Juegos y compatibilidad con Windows
+steam-installer
+gamemode
+mangohud
+gamescope
+winetricks
+cabextract
+ttf-mscorefonts-installer
+flatpak
+
+# --- Gráficos: Vulkan y OpenGL de 64 y 32 bits
+mesa-vulkan-drivers
+mesa-vulkan-drivers:i386
+libgl1-mesa-dri:i386
+libvulkan1
+libvulkan1:i386
+vulkan-tools
+ubuntu-drivers-common
+
+# --- Rendimiento del sistema
+systemd-zram-generator
+power-profiles-daemon
+pciutils
+libnotify-bin
+
+# --- FyahOS Optimizer (Qt 6)
+python3
+python3-pyside6.qtcore
+python3-pyside6.qtgui
+python3-pyside6.qtwidgets
+python3-pyside6.qtsvg
+python3-pyside6.qtsvgwidgets
+polkitd
+pkexec
+
+# --- Tema y arranque
+plymouth
+plymouth-themes
+librsvg2-bin
+kdialog
+
+# --- Idioma español
+language-pack-es
+hunspell-es

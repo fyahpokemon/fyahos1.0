@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FyahOS</title>
+<meta name="claude:search" content="Versión web interactiva de FyahOS, un sistema operativo para gaming con escritorio al estilo Windows 11. Se arranca, se desbloquea y se usa un escritorio oscuro rojo fuego con menú inicio, ventanas, explorador, biblioteca de juegos, terminal y el FyahOS Optimizer, que analiza el hardware del navegador y recomienda ajustes. Parecido a un simulador de escritorio o demo de sistema operativo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un sistema operativo de verdad, oscuro y cálido; nada de página web.
+   IDEA: el propio escritorio de FyahOS, arrancable y usable en el navegador.
+   PICTURE: el fondo del león a pantalla completa; las ventanas son el contenido.
+   COLOUR and TYPE: casi negro rojizo, naranja fuego #E2521F de acento; Inter como Segoe.
+   LAYOUT: escritorio a pantalla completa, barra flotante centrada, ventanas arrastrables. */
+:root{color-scheme:dark;--bg:#0d0909;--panel:rgba(28,22,22,.78);--solid:#1d1818;--card:#262020;--line:rgba(255,255,255,.08);--ink:#f1ecea;--dim:#a89d9a;--acc:#e2521f;--acc2:#ff8a4c;--ok:#5ac86e;--warn:#f6aa3c;--blur:blur(28px) saturate(1.4);--t:.18s}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#000;color:var(--ink);font:14px/1.45 Inter,"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+.scr{position:fixed;inset:0;display:none}.scr.on{display:block}
+body.fx-off *{transition:none!important;animation:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.fx-off{--panel:#1d1818}body.fx-reduced{--t:.08s}body.fx-reduced *{backdrop-filter:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-folder" viewBox="0 0 24 24"><path fill="#f6b73c" d="M2 6.5A2.5 2.5 0 0 1 4.5 4H9l2 2h8.5A2.5 2.5 0 0 1 22 8.5v9A2.5 2.5 0 0 1 19.5 20h-15A2.5 2.5 0 0 1 2 17.5z"/><path fill="#ffd36b" d="M2 9h20v8.5a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5z"/></symbol>
+ <symbol id="i-pc" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="13" rx="2" fill="#4d8ee8"/><rect x="4" y="5" width="16" height="9" rx="1" fill="#9cc8ff"/><path fill="#c9ced6" d="M9 18h6l1 3H8z"/></symbol>
+ <symbol id="i-trash" viewBox="0 0 24 24"><path fill="#b9c0c9" d="M6 7h12l-1 13a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/><rect x="4" y="4" width="16" height="3" rx="1" fill="#e3e7ec"/><rect x="9" y="2" width="6" height="2" rx="1" fill="#e3e7ec"/></symbol>
+ <symbol id="i-games" viewBox="0 0 24 24"><rect x="1" y="7" width="22" height="11" rx="5.5" fill="#2b3e5c"/><path fill="#fff" d="M6 10h2v2h2v2H8v2H6v-2H4v-2h2z"/><circle cx="16.5" cy="11" r="1.4" fill="#ff8a4c"/><circle cx="19" cy="13.5" r="1.4" fill="#5ac86e"/></symbol>
+ <symbol id="i-gear" viewBox="0 0 24 24"><path fill="#9aa4b1" d="M10.3 2h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9L2 13.7v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8z"/><circle cx="12" cy="12" r="3.6" fill="#1d1818"/></symbol>
+ <symbol id="i-term" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3" fill="#232a33"/><path fill="none" stroke="#5ac86e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m6 9 3 3-3 3M11 16h6"/></symbol>
+ <symbol id="i-exe" viewBox="0 0 24 24"><rect x="3" y="2" width="18" height="20" rx="2.5" fill="#3a4250"/><path fill="#00a4ef" d="M6 7h5.5v5.5H6z"/><path fill="#7fba00" d="M12.5 7H18v5.5h-5.5z"/><path fill="#ffb900" d="M12.5 13.5H18V19h-5.5z"/><path fill="#f25022" d="M6 13.5h5.5V19H6z"/></symbol>
+ <symbol id="i-file" viewBox="0 0 24 24"><path fill="#dfe4ea" d="M5 2h9l5 5v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path fill="#aab3bf" d="M14 2v5h5z"/></symbol>
+ <symbol id="i-img" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2.5" fill="#7a5cc8"/><circle cx="8" cy="9" r="2" fill="#ffd36b"/><path fill="#c7b8f0" d="m2 18 6-6 4 4 3-3 7 7v.5H2z"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="m16 16 5 5"/></symbol>
+ <symbol id="i-power" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0"/></symbol>
+ <symbol id="i-wifi" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/></symbol>
+ <symbol id="i-vol" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/></symbol>
+ <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="2" d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+ <symbol id="i-restart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></symbol>
+</svg>
+
+<!-- ============ ARRANQUE ============ -->
+<style>
+#boot{background:radial-gradient(ellipse at 50% 45%,#2a0f08 0,#0b0708 55%);cursor:pointer}
+#boot .c{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:44px}
+#boot img{height:min(34vh,330px);filter:drop-shadow(0 0 40px rgba(226,82,31,.45));animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{filter:drop-shadow(0 0 70px rgba(226,82,31,.75))}}
+.bar{width:220px;height:4px;border-radius:2px;background:#2a1a16;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .35s}
+#boot small{position:absolute;bottom:28px;left:0;right:0;text-align:center;color:#6f6461;font-size:12px}
+#off{background:#000;place-content:center}#off.on{display:grid}
+#off button{display:grid;justify-items:center;gap:14px;color:#8a7f7c}
+#off button span:first-child{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;border:2px solid #3a2a26;color:var(--acc)}
+#off button:hover span:first-child{border-color:var(--acc);box-shadow:0 0 30px rgba(226,82,31,.4)}
+</style>
+<div id="boot" class="scr"><div class="c"><img src="logo.png" alt="FyahOS"><div class="bar"><i id="bootbar"></i></div></div><small id="bootmsg">Iniciando FyahOS 1.0…</small></div>
+<div id="off" class="scr"><button id="poweron"><span><svg width="34" height="34"><use href="#i-power"/></svg></span><span>FyahOS está apagado · pulsa para encender</span></button></div>
+
+<!-- ============ BLOQUEO ============ -->
+<style>
+#lock{background:radial-gradient(circle at 76% 52%,#4a1208 0,#1c0806 30%,#0a0608 65%) #0a0608;overflow:hidden;cursor:pointer}
+#lock .ring{position:absolute;left:76%;top:52%;width:min(58vh,46vw);aspect-ratio:1;translate:-50% -50%;border-radius:50%;border:3px solid #ff7a3c;box-shadow:0 0 22px #ff5a1f,0 0 90px rgba(226,82,31,.55),inset 0 0 60px rgba(226,82,31,.35)}
+#lock .ring img{position:absolute;inset:18%;width:64%;height:64%;object-fit:contain;filter:drop-shadow(0 0 30px rgba(255,90,30,.6))}
+#lock .ember{position:absolute;border-radius:50%;background:#ffb27a;box-shadow:0 0 6px #ff6a2a;animation:rise linear infinite}
+@keyframes rise{from{transform:translateY(0);opacity:0}15%{opacity:1}to{transform:translateY(-60vh);opacity:0}}
+#lock .time{position:absolute;left:8vw;top:18vh;text-shadow:0 2px 30px rgba(0,0,0,.6)}
+#lock .time b{display:block;font-size:clamp(64px,11vw,132px);font-weight:600;letter-spacing:-.03em;line-height:1}
+#lock .time span{font-size:clamp(17px,2vw,24px);color:#e9d8d2}
+#lock .hint{position:absolute;bottom:34px;left:0;right:0;text-align:center;color:#b5a6a1;font-size:13px;animation:blink 2.6s ease-in-out infinite}
+@keyframes blink{50%{opacity:.45}}
+#login{position:absolute;inset:0;display:none;place-content:center;justify-items:center;gap:14px;background:rgba(8,5,5,.55);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);cursor:default}
+#lock.auth #login{display:grid}#lock.auth .time,#lock.auth .hint{display:none}
+.avatar{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#3a1a12,#140b0a);display:grid;place-items:center;border:2px solid rgba(255,138,76,.5)}
+.avatar img{width:70%}
+#login h2{margin:4px 0 6px;font-size:26px;font-weight:600}
+.pw{display:flex;width:280px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:8px;overflow:hidden}
+.pw input{flex:1;background:none;border:0;padding:11px 14px;font-size:16px;outline:0}
+.pw button{width:46px;background:var(--acc);font-size:18px}
+#login small{color:var(--dim)}
+#lock .demo{position:absolute;top:14px;right:18px;font-size:12px;color:#7d6f6b}
+</style>
+<div id="lock" class="scr">
+ <div class="ring"><img src="emblem.png" alt=""></div>
+ <div id="embers"></div>
+ <div class="time"><b id="lt">--:--</b><span id="ld"></span></div>
+ <div class="hint">Haz clic o pulsa cualquier tecla para desbloquear</div>
+ <div class="demo">Versión web de demostración</div>
+ <form id="login" autocomplete="off">
+  <div class="avatar"><img src="emblem.png" alt=""></div>
+  <h2>Jugador</h2>
+  <div class="pw"><input id="pass" type="password" placeholder="Contraseña" aria-label="Contraseña"><button aria-label="Entrar">→</button></div>
+  <small>Demo: cualquier contraseña vale (o ninguna)</small>
+ </form>
+</div>
+
+<!-- ============ ESCRITORIO ============ -->
+<style>
+#desk{background:#120a0a center/cover no-repeat}
+#icons{position:absolute;top:12px;left:12px;bottom:80px;display:grid;grid-auto-flow:column;grid-template-rows:repeat(auto-fill,96px);gap:4px}
+.dic{width:86px;display:grid;justify-items:center;align-content:start;gap:4px;padding:8px 4px;border-radius:6px;text-align:center;font-size:12px;text-shadow:0 1px 3px #000;color:#fff}
+.dic:hover,.dic:focus-visible{background:rgba(255,255,255,.1)}.dic svg,.dic img{width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
+#bar{position:absolute;left:8px;right:8px;bottom:8px;height:54px;display:flex;align-items:center;padding:0 8px;border-radius:14px;background:var(--panel);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.4);z-index:9000}
+#tasks{flex:1;display:flex;justify-content:safe center;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tb{position:relative;flex:none;width:44px;height:44px;border-radius:9px;display:grid;place-items:center;transition:background var(--t)}
+.tb:hover{background:rgba(255,255,255,.09)}.tb svg,.tb img{width:26px;height:26px}
+.tb.run::after{content:"";position:absolute;bottom:3px;width:6px;height:3px;border-radius:2px;background:#b9aaa6}.tb.act::after{width:16px;background:var(--acc)}
+.tb.act{background:rgba(255,255,255,.07)}
+#tray{display:flex;align-items:center;gap:2px;flex:none}
+#tray .tb{width:auto;padding:0 8px;gap:8px;display:flex;color:#e8e1df}#tray .tb svg{width:17px;height:17px}
+#clock{text-align:right;font-size:12px;line-height:1.3;padding:0 10px!important;display:block!important}
+#showdesk{width:8px!important;height:40px;border-left:1px solid var(--line);border-radius:0;margin-left:4px}
+@media(max-width:700px){#tray .tb:not(#clock){display:none}#bar .sp{display:none}#icons{grid-template-rows:repeat(auto-fill,88px)}}
+</style>
+<div id="desk" class="scr">
+ <div id="icons"></div>
+ <div id="wins"></div>
+ <div id="bar">
+  <div style="width:110px" class="sp"></div>
+  <div id="tasks"></div>
+  <div id="tray">
+   <button class="tb" id="qs" title="Red y sonido"><svg><use href="#i-wifi"/></svg><svg><use href="#i-vol"/></svg></button>
+   <button class="tb" id="clock"><span id="ct"></span><br><span id="cd"></span></button>
+   <button class="tb" id="showdesk" title="Mostrar escritorio"></button>
+  </div>
+ </div>
+</div>
+
+<!-- ============ MENÚ INICIO, VENTANAS, AVISOS ============ -->
+<style>
+.pop{position:absolute;bottom:72px;background:var(--panel);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--line);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.55);z-index:9001;display:none;animation:up .2s ease-out}
+.pop.on{display:block}@keyframes up{from{transform:translateY(16px);opacity:0}}
+#start{left:50%;margin-left:-300px;width:600px;max-width:calc(100vw - 16px);padding:24px 28px 0}
+@media(max-width:620px){#start{left:8px;margin-left:0}}
+.srch{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.35);border:1px solid var(--line);border-bottom:2px solid var(--acc);border-radius:22px;padding:9px 16px}
+.srch input{flex:1;background:none;border:0;outline:0;font-size:16px}.srch svg{width:16px;height:16px;color:var(--dim)}
+.sh{display:flex;justify-content:space-between;align-items:center;margin:20px 6px 8px;font-weight:600}
+.sh small{font-weight:400;color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+@media(max-width:620px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.app{display:grid;justify-items:center;gap:6px;padding:12px 4px;border-radius:8px;font-size:12px;text-align:center}
+.app:hover{background:rgba(255,255,255,.07)}.app svg,.app img{width:34px;height:34px}
+.rec{display:grid;grid-template-columns:1fr 1fr;gap:4px}@media(max-width:620px){.rec{grid-template-columns:1fr}}
+.rec button{display:flex;gap:12px;align-items:center;text-align:left;padding:8px 10px;border-radius:8px}.rec button:hover{background:rgba(255,255,255,.07)}
+.rec svg{width:30px;height:30px;flex:none}.rec small{display:block;color:var(--dim);font-size:12px}
+.sfoot{display:flex;justify-content:space-between;align-items:center;margin:18px -28px 0;padding:12px 28px;border-top:1px solid var(--line);background:rgba(0,0,0,.2);border-radius:0 0 12px 12px}
+.user{display:flex;align-items:center;gap:10px}.user img{width:30px;height:30px;border-radius:50%;background:#1a0d0b;padding:3px}
+.pwr{position:relative}.pwr>button{width:40px;height:40px;border-radius:8px;display:grid;place-items:center}.pwr>button:hover{background:rgba(255,255,255,.08)}
+.pwr svg{width:18px;height:18px}
+.menu{position:absolute;bottom:46px;right:0;background:var(--solid);border:1px solid var(--line);border-radius:8px;padding:4px;display:none;min-width:170px}
+.menu.on{display:block}.menu button{display:flex;width:100%;gap:10px;align-items:center;padding:9px 12px;border-radius:6px}.menu button:hover{background:rgba(255,255,255,.08)}
+#quick{right:8px;width:340px;max-width:calc(100vw - 16px);padding:16px}
+.qgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.qt{padding:12px 8px;border-radius:8px;background:rgba(255,255,255,.07);font-size:12px;text-align:center}.qt.on{background:var(--acc);color:#fff}
+.slider{display:flex;gap:10px;align-items:center;margin-top:14px}.slider svg{width:18px;height:18px}
+input[type=range]{flex:1;accent-color:var(--acc)}
+#cal{right:8px;width:300px;padding:16px}
+#cal table{width:100%;border-collapse:collapse;text-align:center;font-size:13px}#cal td,#cal th{padding:6px 0}#cal th{color:var(--dim);font-weight:500}
+#cal td.today{background:var(--acc);border-radius:50%;color:#fff}
+.win{position:absolute;display:flex;flex-direction:column;background:var(--solid);border:1px solid rgba(255,255,255,.1);border-radius:10px;box-shadow:0 24px 70px rgba(0,0,0,.6);overflow:hidden;animation:open .16s ease-out}
+@keyframes open{from{transform:scale(.96);opacity:0}}
+.win.max{inset:0 0 70px 0!important;width:auto!important;height:auto!important;border-radius:0}.win.min{display:none}
+.win:not(.focus) .tbar{color:var(--dim)}
+.tbar{flex:none;height:38px;display:flex;align-items:center;gap:10px;padding-left:12px;background:#171313;cursor:default;touch-action:none}
+.tbar img,.tbar svg{width:16px;height:16px}.tbar span{flex:1;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbar button{width:46px;height:38px;display:grid;place-items:center;font-size:15px}.tbar button:hover{background:rgba(255,255,255,.08)}.tbar button.x:hover{background:#c42b1c}
+.wb{flex:1;overflow:auto;position:relative;user-select:text;-webkit-user-select:text}
+.grip{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;touch-action:none}
+@media(max-width:700px){.win{inset:0 0 70px 0!important;width:auto!important;height:auto!important;border-radius:0}.grip{display:none}}
+#toasts{position:absolute;right:12px;bottom:76px;display:grid;gap:8px;z-index:9500;width:340px;max-width:calc(100vw - 24px)}
+.toast{display:flex;gap:12px;padding:14px;border-radius:10px;background:var(--panel);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.5);animation:slide .25s ease-out}
+@keyframes slide{from{transform:translateX(30px);opacity:0}}
+.toast img{width:34px;height:34px}.toast b{display:block}.toast span{color:var(--dim);font-size:13px}
+</style>
+<div id="start" class="pop" role="dialog" aria-label="Menú inicio">
+ <label class="srch"><svg><use href="#i-search"/></svg><input id="sq" placeholder="Busca aplicaciones, ajustes y archivos" aria-label="Buscar"></label>
+ <div class="sh"><span id="pinT">Anclado</span><small id="pinS">Todas las aplicaciones</small></div>
+ <div class="grid" id="pins"></div>
+ <div id="recW"><div class="sh"><span>Recomendado</span></div>
+ <div class="rec">
+  <button data-open="optimizer"><img src="emblem.png" alt="" style="width:30px"><span>FyahOS Optimizer<small>Tu equipo, analizado</small></span></button>
+  <button data-open="exe"><svg><use href="#i-exe"/></svg><span>Ejecutar un .exe<small>Arrastra un programa de Windows</small></span></button>
+  <button data-open="games"><svg><use href="#i-games"/></svg><span>Biblioteca de juegos<small>Steam, Heroic y Lutris</small></span></button>
+  <button data-open="term"><svg><use href="#i-term"/></svg><span>Terminal<small>Prueba «neofetch»</small></span></button>
+ </div></div>
+ <div class="sfoot">
+  <div class="user"><img src="emblem.png" alt="">Jugador</div>
+  <div class="pwr"><button id="pwrb" aria-label="Inicio/apagado"><svg><use href="#i-power"/></svg></button>
+   <div class="menu" id="pwrm">
+    <button data-p="lock"><svg width="16" height="16"><use href="#i-lock"/></svg>Bloquear</button>
+    <button data-p="restart"><svg width="16" height="16"><use href="#i-restart"/></svg>Reiniciar</button>
+    <button data-p="off"><svg width="16" height="16"><use href="#i-power"/></svg>Apagar</button>
+   </div></div>
+ </div>
+</div>
+<div id="quick" class="pop">
+ <div class="qgrid"><button class="qt on">Wi-Fi</button><button class="qt on">Bluetooth</button><button class="qt" id="qgm">Modo juego</button><button class="qt">No molestar</button><button class="qt on">Luz nocturna</button><button class="qt" id="qopt">Optimizer</button></div>
+ <label class="slider"><svg><use href="#i-vol"/></svg><input type="range" value="70" aria-label="Volumen"></label>
+ <label class="slider"><span style="width:18px;text-align:center">☀</span><input type="range" value="85" aria-label="Brillo"></label>
+</div>
+<div id="cal" class="pop"></div>
+<div id="toasts"></div>
+
+<!-- ============ ESTILOS DE LAS APLICACIONES ============ -->
+<style>
+.opt{display:grid;grid-template-columns:190px minmax(0,1fr);height:100%}
+.side{background:#141010;padding:16px 8px;display:flex;flex-direction:column;gap:2px}
+.side img{width:64px;margin:0 auto 4px}.side .nm{text-align:center;color:var(--dim);font-size:12px;margin-bottom:14px}
+.side button{text-align:left;padding:9px 14px;border-radius:7px;color:#bdb2ae}.side button:hover{background:rgba(255,255,255,.05)}
+.side button.on{background:#2a1a12;color:#fff;box-shadow:inset 3px 0 var(--acc)}
+.pg{padding:24px 28px;overflow:auto}
+.pg h1{font-size:24px;line-height:1.15;margin:0 0 6px;font-weight:600}.pg>p{color:var(--dim);margin:0 0 18px;max-width:62ch}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.cd{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:10px}
+.cards .cd{margin:0}.cd .k{color:var(--dim);font-size:12.5px}.cd .v{font-size:24px;font-weight:700;color:var(--acc2);line-height:1.2;margin:2px 0}.cd .s{color:var(--dim);font-size:12.5px}
+.prof label{display:flex;gap:10px;align-items:flex-start;padding:7px 4px;cursor:pointer}.prof input{accent-color:var(--acc);margin-top:3px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1}
+.btn{padding:9px 18px;border-radius:8px;background:#2f2828;border:1px solid #3d3434}.btn:hover{background:#3a3232}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}.btn.pri:hover{background:#f0652e}.btn:disabled{opacity:.5;cursor:default}
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.set select{background:#2f2828;border:1px solid #3d3434;border-radius:6px;padding:7px 10px;max-width:230px}
+.set p{grid-column:1/-1;margin:0;color:var(--dim);font-size:12.5px}
+.grp{margin:18px 0 8px;font-weight:600}.tag{font-size:11px;background:#3a2416;color:#f7a46a;padding:1px 7px;border-radius:5px;margin-left:6px}
+.note{border-left:3px solid var(--warn)}
+.log{background:#0d0a0a;border-radius:8px;padding:12px;font:12px/1.6 "JetBrains Mono",monospace;white-space:pre-wrap;min-height:200px;color:#d7cfcc}
+.prog{height:6px;border-radius:3px;background:#2a1a16;overflow:hidden;margin:10px 0}.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.sim{background:#2f2828;border:1px solid #3d3434;border-radius:6px;padding:7px 10px}
+@media(max-width:700px){.opt{grid-template-columns:1fr;grid-template-rows:auto 1fr}.side{flex-direction:row;overflow-x:auto;padding:8px}.side img,.side .nm{display:none}.side button{flex:none}.cards{grid-template-columns:1fr}.pg{padding:18px}}
+.fx{display:grid;grid-template-columns:200px minmax(0,1fr);height:100%}
+.fx nav{background:#141010;padding:10px 6px}.fx nav button{display:flex;gap:10px;align-items:center;width:100%;padding:7px 10px;border-radius:6px}.fx nav button:hover,.fx nav button.on{background:rgba(255,255,255,.07)}
+.fx nav svg{width:18px;height:18px}
+.path{display:flex;gap:8px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line);color:var(--dim);font-size:13px}
+.files{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:4px;padding:12px}
+.fi{display:grid;justify-items:center;gap:4px;padding:10px 4px;border-radius:6px;font-size:12px;text-align:center;word-break:break-word}.fi:hover,.fi:focus{background:rgba(255,255,255,.07)}.fi svg{width:46px;height:46px}
+@media(max-width:700px){.fx{grid-template-columns:1fr}.fx nav{display:flex;overflow-x:auto}.fx nav button{width:auto;flex:none}}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;padding:18px}
+.gm{background:var(--card);border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.gm .art{height:96px;display:grid;place-items:center;font-weight:700;font-size:18px;text-align:center;padding:8px;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.gm .info{padding:10px 12px}.gm .info small{display:block;color:var(--dim);font-size:12px;margin:2px 0 8px}
+.badge{font-size:11px;padding:2px 8px;border-radius:5px;font-weight:600}.b-plat{background:#e6e6f0;color:#222}.b-gold{background:#cfa940;color:#221}.b-ok{background:#5ac86e;color:#062}.b-no{background:#c0392b;color:#fff}
+.gm .btn{width:100%;margin-top:8px;padding:7px}
+.drop{margin:18px;border:2px dashed #4a3a36;border-radius:12px;padding:30px 20px;text-align:center;color:var(--dim)}.drop.hov{border-color:var(--acc);background:rgba(226,82,31,.08)}
+.drop svg{width:60px;height:60px}.drop b{display:block;color:var(--ink);font-size:16px;margin:8px 0 4px}
+.term{background:#0e0b0b;height:100%;padding:12px 14px;font:13px/1.55 "JetBrains Mono",monospace;color:#e5dedb;overflow:auto;cursor:text}
+.term .p{color:var(--ok)}.term .a{color:var(--acc2)}.term input{background:none;border:0;outline:0;font:inherit;color:inherit;width:60%}
+.term pre{margin:0;white-space:pre-wrap;font:inherit}
+.stg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.wp{aspect-ratio:16/9;border-radius:8px;border:2px solid transparent;background:center/cover}.wp.on{border-color:var(--acc)}
+#game{position:fixed;inset:0;z-index:9800;display:none;background:#000}#game.on{display:block}
+#game canvas{width:100%;height:100%;display:block}
+#hud{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.45);padding:8px 10px;border-radius:4px;font:12px/1.5 "JetBrains Mono",monospace;min-width:190px}
+#hud b{color:var(--acc2)}#hud .c{color:#f7943a}
+#gexit{position:absolute;top:12px;right:12px}
+#gtitle{position:absolute;left:0;right:0;bottom:12%;text-align:center;font-size:clamp(26px,5vw,54px);font-weight:700;text-shadow:0 4px 30px #000}
+#gtitle small{display:block;font-size:14px;font-weight:400;color:#d8ccc8}
+</style>
+<div id="game"><canvas id="gcv"></canvas><div id="hud"></div><div id="gtitle"></div><button class="btn" id="gexit">Salir del juego (Esc)</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('fyah.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('fyah.'+k,JSON.stringify(v))}catch{}}};
+const show=id=>{$$('.scr').forEach(s=>s.classList.toggle('on',s.id===id))};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------------- arranque ---------------- */
+let booting=false;
+async function boot(){
+  booting=true;show('boot');const b=$('#bootbar'),m=$('#bootmsg');b.style.width='0';
+  const steps=['Cargando núcleo XanMod…','Montando sistema de archivos…','Activando zram (zstd)…','Aplicando perfil del Optimizer…','Iniciando KDE Plasma…'];
+  for(let i=0;i<steps.length&&booting;i++){m.textContent=steps[i];b.style.width=((i+1)/steps.length*100)+'%';await sleep(480)}
+  booting=false;lockScreen();
+}
+$('#boot').onclick=()=>{if(booting){booting=false;lockScreen()}};
+$('#poweron').onclick=boot;
+
+/* ---------------- bloqueo ---------------- */
+const fmtT=d=>d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+function tick(){const d=new Date();$('#lt').textContent=fmtT(d);$('#ld').textContent=d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});$('#ct').textContent=fmtT(d);$('#cd').textContent=d.toLocaleDateString('es-ES')}
+setInterval(tick,5000);tick();
+$('#embers').innerHTML=Array.from({length:46},()=>{const s=1+Math.random()*3;return `<i class="ember" style="left:${Math.random()*100}%;top:${60+Math.random()*45}%;width:${s}px;height:${s}px;animation-duration:${6+Math.random()*9}s;animation-delay:-${Math.random()*12}s"></i>`}).join('');
+function lockScreen(){closePops();$('#lock').classList.remove('auth');show('lock')}
+function auth(){const l=$('#lock');if(l.classList.contains('on')&&!l.classList.contains('auth')){l.classList.add('auth');setTimeout(()=>$('#pass').focus(),50)}}
+$('#lock').addEventListener('click',e=>{if(!e.target.closest('#login'))auth()});
+document.addEventListener('keydown',e=>{if($('#lock').classList.contains('on')&&!$('#lock').classList.contains('auth')){auth();e.preventDefault()}});
+$('#login').onsubmit=e=>{e.preventDefault();$('#pass').value='';show('desk');if(!store.get('welcomed',false))setTimeout(()=>openApp('welcome'),500)};
+
+/* ---------------- hardware (lo que el navegador permite ver) ---------------- */
+function gpuName(){
+  try{const c=document.createElement('canvas'),g=c.getContext('webgl');if(!g)return '';const x=g.getExtension('WEBGL_debug_renderer_info');let r=String(x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER));
+    if(/llvmpipe|swiftshader|software/i.test(r))return 'Renderizado por software (sin aceleración 3D)';
+    const m=r.match(/^ANGLE \((.*)\)$/);if(m){const parts=m[1].split(/,\s*/);r=parts.length>1?parts[1]:parts[0]}
+    return r.replace(/\(0x[0-9a-f]+\)/gi,'').replace(/Direct3D.*$|OpenGL.*$|vs_\d.*$/i,'').replace(/\((R|TM)\)/g,'').replace(/^Mesa\s+/,'').replace(/\s+/g,' ').trim()}catch{return ''}
+}
+function realHW(){
+  const t=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory,dpr=window.devicePixelRatio||1,g=gpuName()||'Gráfica no identificada';
+  const vendor=/nvidia|geforce|rtx|gtx/i.test(g)?'nvidia':/amd|radeon/i.test(g)?'amd':/intel|iris|uhd|arc/i.test(g)?'intel':/apple/i.test(g)?'apple':'otro';
+  return {src:'Este equipo (detectado por el navegador)',cpu:`Procesador de ${t} hilos`,threads:t,x86:t>=8?3:2,ghz:t>=12?4.6:3.6,
+    gpu:g,vendor,integrated:/intel|uhd|iris|apple|vega \d|radeon\(tm\) graphics|780m|680m/i.test(g)&&!/arc a/i.test(g),
+    ram:mem?Math.round(mem):8,ramNote:mem?(mem>=8?'8 GB o más (el navegador no informa de más)':''):'estimado',
+    disk:'ssd',w:Math.round(screen.width*dpr),h:Math.round(screen.height*dpr),hz:60,laptop:false,vulkan:!/GMA|HD Graphics( [23]000)?$|GeForce [89]\d{3} |Radeon HD [2-6]\d{3}|software/i.test(g)};
+}
+const PRESETS={
+  real:null,
+  retro:{src:'Simulado: PC de 2009',cpu:'Intel Core 2 Duo E8400',threads:2,x86:1,ghz:3.0,gpu:'Intel GMA 4500',vendor:'intel',integrated:true,ram:4,disk:'hdd',w:1366,h:768,hz:60,vulkan:false},
+  office:{src:'Simulado: PC de oficina 2013',cpu:'Intel Core i5-3470',threads:4,x86:2,ghz:3.6,gpu:'NVIDIA GeForce GTX 750 Ti',vendor:'nvidia',integrated:false,ram:8,disk:'hdd',w:1920,h:1080,hz:60,vulkan:true},
+  mid:{src:'Simulado: gaming medio 2019',cpu:'AMD Ryzen 5 3600',threads:12,x86:3,ghz:4.2,gpu:'AMD Radeon RX 580',vendor:'amd',integrated:false,ram:16,disk:'ssd',w:1920,h:1080,hz:75,vulkan:true},
+  high:{src:'Simulado: gaming alto 2024',cpu:'AMD Ryzen 7 7800X3D',threads:16,x86:4,ghz:5.0,gpu:'NVIDIA GeForce RTX 4070',vendor:'nvidia',integrated:false,ram:32,disk:'nvme',w:2560,h:1440,hz:165,vulkan:true},
+  laptop:{src:'Simulado: portátil gaming 2021',cpu:'Intel Core i5-10300H',threads:8,x86:3,ghz:4.5,gpu:'NVIDIA GeForce GTX 1650',vendor:'nvidia',integrated:false,ram:16,disk:'ssd',w:1920,h:1080,hz:144,laptop:true,vulkan:true},
+};
+function measureHz(hw){let n=0,t0=0;const f=t=>{if(!t0)t0=t;n++;if(t-t0<1000)requestAnimationFrame(f);else{const r=Math.round(n*1000/(t-t0));const std=[60,75,90,120,144,165,240];hw.hz=std.reduce((a,b)=>Math.abs(b-r)<Math.abs(a-r)?b:a);if(opt.preset==='real')renderOpt()}};requestAnimationFrame(f)}
+
+/* ---------------- asesor (misma lógica que el Optimizer real) ---------------- */
+const PROFILES={equilibrado:'Equilibrado — buen rendimiento sin sacrificar calidad',rendimiento:'Rendimiento — máximos FPS, menos calidad gráfica',calidad:'Calidad — máxima calidad gráfica a FPS estables',ligero:'Ligero — equipos antiguos: escritorio sin efectos y mínimo consumo'};
+const TIER=['','Básico','Medio','Alto','Entusiasta'];
+const isOld=h=>h.ram<=4||h.threads<=2||(h.threads<=4&&h.x86<=2)||!h.vulkan||(h.disk==='hdd'&&h.ram<=8);
+function gpuTier(h){const n=h.gpu;
+  if(h.integrated)return /(7[68]0M|8[89]0M|Arc|Apple M[2-4])/i.test(n)?2:1;
+  const R=[[/RTX\s*(40[89]0|50[789]0)|RX\s*(79[05]0|90[67]0)/i,4],[/RTX\s*(4070|3080|3090|5060|4060\s*Ti)|RX\s*(78|77|69|68)\d0|RX\s*9060/i,3],[/RTX\s*(4060|3070|3060|20[678]0)|RX\s*(67|66|57)\d0|Arc\s*A7/i,3],[/RTX\s*3050|GTX\s*(16[56]0|10[78]0)|RX\s*(65|56|55)\d0|RX\s*5[78]0|Arc\s*A[35]/i,2]];
+  for(const[r,t]of R)if(r.test(n))return t;return /GTX|RX|Radeon/i.test(n)?2:1}
+function cpuTier(h){let t=1;if(h.threads>=8)t=2;if(h.threads>=12&&h.x86>=3)t=3;if(h.threads>=16&&h.x86>=3&&h.ghz>=4.5)t=4;if(/X3D/.test(h.cpu))t=4;return t}
+function plan(h,prof){
+  const gt=gpuTier(h),ct=cpuTier(h),ov=Math.min(gt,ct+1),sh={rendimiento:-1,equilibrado:0,calidad:1,ligero:-1}[prof];
+  const presets=['Bajo','Medio','Alto','Ultra'],lvl=Math.max(0,Math.min(3,ov-1+sh));
+  const H=[720,900,1080,1440,2160],comfy=H[Math.max(0,Math.min(4,{1:0,2:2,3:3,4:4}[ov]+sh))];
+  const up=comfy<h.h&&h.h/comfy>1.15;let rw=h.w,rh=h.h;if(up){rh=comfy;rw=Math.round(h.w*comfy/h.h/2)*2}
+  let fps=h.hz;if(ov===1&&prof==='ligero')fps=Math.min(h.hz,h.vulkan?60:30);else if(ov<=2&&h.hz>60)fps=prof==='rendimiento'?Math.min(h.hz,90):60;else if(ov===3&&h.hz>144&&prof==='calidad')fps=144;
+  const launch=[h.vulkan?'':'PROTON_USE_WINED3D=1','gamemoderun',up?`gamescope -w ${rw} -h ${rh} -W ${h.w} -H ${h.h} -r ${fps} -F fsr -f --`:'','mangohud %command%'].filter(Boolean).join(' ');
+  const ram=h.ram,notes=[];
+  const S=(id,g,l,v,o,r,rs)=>({id,g,l,v,o,r,rs});
+  let cpu=['balanced','CPU potente: ahorra en reposo y GameMode la pone a tope al jugar.'];
+  if(prof==='ligero'&&!h.laptop)cpu=['performance','CPU modesta: siempre a máxima frecuencia para que el escritorio vaya fluido.'];
+  else if(h.laptop)cpu=['balanced','Portátil: equilibrado en escritorio; GameMode sube a rendimiento al jugar.'];
+  else if(prof==='rendimiento'||ct<=2)cpu=['performance','Sobremesa: la CPU va siempre a máxima frecuencia para evitar tirones.'];
+  let z=ram<=8?'100':ram<=16?'50':'25';if(prof==='ligero')z=ram<=8?'100':'50';
+  const sched={nvme:'none',ssd:'mq-deadline',hdd:'bfq'}[h.disk];
+  const kern=h.x86>=2?`xanmod-x64v${Math.min(3,h.x86)}`:'generic';
+  const drv=h.vendor==='nvidia'?'nvidia-propietario':h.vendor==='amd'||h.vendor==='intel'?'mesa-actualizado':'sin-cambios';
+  const fx=prof==='ligero'?'off':isOld(h)||ov<=1?'reduced':'full';
+  if(h.disk==='hdd')notes.push('Tu sistema está en un disco duro mecánico: instalar los juegos en un SSD reducirá mucho los tiempos de carga.');
+  if(!h.vulkan)notes.push('Tu gráfica no es compatible con Vulkan: Steam/Proton usará OpenGL, adecuado para juegos de hasta ~2014.');
+  if(ram<=4)notes.push('Con 4 GB de RAM o menos, cierra el navegador antes de jugar: ganarás mucha fluidez.');
+  const set=[
+    S('cpu','Procesador','Modo de energía de la CPU',cpu[0],[['performance','Rendimiento'],['balanced','Equilibrado'],['power-saver','Ahorro']],cpu[1]),
+    S('gamemode','Procesador','GameMode al jugar','on',[['on','Activado'],['off','Desactivado']],'Al abrir un juego: CPU a tope, prioridad alta y GPU en modo rendimiento.'),
+    S('kernel','Sistema','Núcleo del sistema',kern,[[kern,kern],['generic','Ubuntu genérico']],kern==='generic'?'CPU antigua: se mantiene el núcleo de Ubuntu.':`Núcleo XanMod compilado para tu CPU (x86-64-v${Math.min(3,h.x86)}): menor latencia.`,1),
+    S('zram','Memoria','Swap comprimido (zram)',z,[['25','25%'],['50','50%'],['100','100%'],['0','Desactivado']],`${ram} GB de RAM: swap comprimido del ${z}% para evitar parones al quedarse sin memoria.`),
+    S('io','Almacenamiento','Planificador de disco',sched,[['none','Ninguno (NVMe)'],['mq-deadline','mq-deadline'],['bfq','BFQ'],['kyber','Kyber']],{none:'NVMe: sin planificador, el propio disco gestiona la cola.',['mq-deadline']:'SSD SATA: mq-deadline da la menor latencia al cargar partidas.',bfq:'Disco duro: BFQ evita que el sistema se congele en cargas pesadas.'}[sched]),
+    S('drv','Gráficos','Driver gráfico',drv,[[drv,drv],['sin-cambios','No tocar']],drv==='nvidia-propietario'?`${h.gpu}: el driver propietario es imprescindible para DLSS, Reflex y buen rendimiento en Vulkan.`:`${h.gpu}: Mesa actualizado mejora el rendimiento en juegos recientes de Windows.`,1),
+    S('dx','Gráficos','Traducción de DirectX (Wine/Proton)',h.vulkan?'vulkan':'opengl',[['vulkan','Vulkan (DXVK/VKD3D)'],['opengl','OpenGL (WineD3D)']],h.vulkan?'Tu GPU soporta Vulkan: DirectX 9-12 se traduce con DXVK/VKD3D.':'Sin Vulkan: los juegos de Windows usan WineD3D (OpenGL); solo juegos antiguos.'),
+    S('fx','Escritorio','Efectos visuales',fx,[['full','Completos'],['reduced','Reducidos'],['off','Desactivados']],fx==='off'?'Equipo modesto: sin animaciones ni transparencias, el escritorio responde al instante.':fx==='reduced'?'Efectos reducidos: animaciones cortas y sin desenfoque.':'Tu GPU sobra para los efectos del escritorio.'),
+    S('idx','Escritorio','Indexador de archivos (Baloo)','off',[['off','Desactivado'],['on','Activado']],'El indexador lee el disco en segundo plano y provoca tirones en juegos y equipos lentos.'),
+    S('fps','Juegos','Límite de FPS (MangoHud)',String(fps),[...new Set(['0','30','60','90','120','144','165','240',String(fps)])].map(v=>[v,v==='0'?'Sin límite':v]),`Pantalla a ${h.hz} Hz: limitar a ${fps} FPS da imagen más estable y menos temperatura.`),
+    S('fsr','Juegos','Escalado FSR por defecto',up?'on':'off',[['on','Activado'],['off','Desactivado']],up?`Tu GPU va justa para ${h.w}x${h.h}: se renderiza a ${rw}x${rh} y se reescala con FSR.`:'Tu GPU puede con la resolución nativa.'),
+    S('net','Red','Control de congestión TCP','bbr',[['bbr','BBR (menor latencia)'],['cubic','Cubic']],'BBR reduce el ping y las caídas de velocidad en descargas y partidas online.'),
+  ];
+  return {prof,gt,ct,ov,res:`${rw}x${rh}`+(up?` → ${h.w}x${h.h} (FSR)`:''),preset:presets[lvl],fps,launch,set,notes};
+}
+
+/* ---------------- estado del Optimizer ---------------- */
+const opt={preset:'real',hw:realHW(),page:'sum',prof:null,p:null,applied:store.get('applied',null),log:store.get('log',[])};
+measureHz(opt.hw);
+opt.prof=opt.applied?.prof||(isOld(opt.hw)?'ligero':'equilibrado');opt.p=plan(opt.hw,opt.prof);
+function applyFx(v){document.body.classList.remove('fx-off','fx-reduced');if(v==='off')document.body.classList.add('fx-off');if(v==='reduced')document.body.classList.add('fx-reduced')}
+if(opt.applied)applyFx(opt.applied.values.fx);
+
+/* ---------------- aplicaciones ---------------- */
+const IC={optimizer:'<img src="emblem.png" alt="">',files:'<svg><use href="#i-folder"/></svg>',games:'<svg><use href="#i-games"/></svg>',exe:'<svg><use href="#i-exe"/></svg>',term:'<svg><use href="#i-term"/></svg>',settings:'<svg><use href="#i-gear"/></svg>',pc:'<svg><use href="#i-pc"/></svg>',trash:'<svg><use href="#i-trash"/></svg>',welcome:'<img src="emblem.png" alt="">'};
+const APPS={
+  files:{t:'Explorador de archivos',w:780,h:500,r:renderFiles},
+  games:{t:'Biblioteca de juegos',w:860,h:560,r:renderGames},
+  optimizer:{t:'FyahOS Optimizer',w:960,h:620,r:renderOptWin},
+  exe:{t:'Compatibilidad con Windows',w:600,h:520,r:renderExe},
+  term:{t:'Terminal',w:720,h:440,r:renderTerm},
+  settings:{t:'Ajustes del sistema',w:760,h:540,r:renderSettings},
+  welcome:{t:'Bienvenido a FyahOS',w:540,h:520,r:renderWelcome,nobar:1},
+  pc:{t:'Este equipo',w:780,h:500,r:b=>renderFiles(b,'pc'),ic:'pc'},
+  trash:{t:'Papelera',w:640,h:400,r:b=>{b.innerHTML='<div style="display:grid;place-items:center;height:100%;color:var(--dim)">La papelera está vacía</div>'},ic:'trash'},
+};
+const PINNED=['files','games','optimizer','exe','term','settings'];
+$('#pins').innerHTML=PINNED.map(a=>`<button class="app" data-open="${a}">${IC[a]}${esc(APPS[a].t.replace('Explorador de archivos','Archivos').replace('Compatibilidad con Windows','Ejecutar .exe').replace('Ajustes del sistema','Ajustes').replace('Biblioteca de juegos','Juegos'))}</button>`).join('');
+$('#icons').innerHTML=[['pc','Este equipo'],['trash','Papelera'],['optimizer','FyahOS Optimizer'],['games','Juegos'],['exe','Ejecutar .exe']].map(([a,n])=>`<button class="dic" data-open="${a}">${IC[a]}<span>${n}</span></button>`).join('');
+
+/* ---------------- gestor de ventanas ---------------- */
+const wins={};let z=10;
+function taskbar(){
+  const ids=[...new Set([...PINNED,...Object.keys(wins)])].filter(a=>!APPS[a].nobar);
+  $('#tasks').innerHTML=`<button class="tb" id="startb" title="Inicio"><img src="emblem.png" alt="Inicio"></button><button class="tb" id="searchb" title="Buscar"><svg style="width:20px;height:20px"><use href="#i-search"/></svg></button>`+
+   ids.map(a=>{const w=wins[a];return `<button class="tb ${w?'run':''} ${w&&w.classList.contains('focus')&&!w.classList.contains('min')?'act':''}" data-task="${a}" title="${esc(APPS[a].t)}">${IC[APPS[a].ic||a]}</button>`}).join('');
+}
+function focus(w){Object.values(wins).forEach(x=>x.classList.remove('focus'));if(w){w.style.zIndex=++z;w.classList.add('focus')}taskbar()}
+function openApp(a){
+  closePops();if(wins[a]){wins[a].classList.remove('min');focus(wins[a]);return}
+  const A=APPS[a],W=innerWidth,H=innerHeight-70,n=Object.keys(wins).length;
+  const w=document.createElement('section');w.className='win';w.setAttribute('aria-label',A.t);
+  const ww=Math.min(A.w,W-20),hh=Math.min(A.h,H-20);
+  Object.assign(w.style,{width:ww+'px',height:hh+'px',left:Math.max(10,(W-ww)/2+n*26-40)+'px',top:Math.max(10,(H-hh)/2+n*22-30)+'px'});
+  w.innerHTML=`<div class="tbar">${IC[A.ic||a]}<span>${esc(A.t)}</span><button data-w="min" aria-label="Minimizar">–</button><button data-w="max" aria-label="Maximizar">▢</button><button data-w="close" class="x" aria-label="Cerrar">✕</button></div><div class="wb"></div><div class="grip"></div>`;
+  $('#wins').append(w);wins[a]=w;w.dataset.app=a;A.r(w.querySelector('.wb'));
+  w.addEventListener('pointerdown',()=>{if(!w.classList.contains('focus'))focus(w)});
+  w.querySelector('.tbar').addEventListener('dblclick',e=>{if(!e.target.closest('button'))w.classList.toggle('max')});
+  drag(w.querySelector('.tbar'),w,'move');drag(w.querySelector('.grip'),w,'size');focus(w);
+}
+function closeWin(a){const w=wins[a];if(!w)return;w.remove();delete wins[a];if(a==='term')termState=null;const top=Object.values(wins).filter(x=>!x.classList.contains('min')).sort((x,y)=>y.style.zIndex-x.style.zIndex)[0];focus(top)}
+function drag(h,w,mode){h.addEventListener('pointerdown',e=>{
+  if(e.target.closest('button')||innerWidth<=700)return;e.preventDefault();
+  const sx=e.clientX,sy=e.clientY,r=w.getBoundingClientRect();
+  if(mode==='move'&&w.classList.contains('max')){w.classList.remove('max')}
+  h.setPointerCapture(e.pointerId);
+  const mv=ev=>{const dx=ev.clientX-sx,dy=ev.clientY-sy;
+    if(mode==='move'){w.style.left=Math.min(innerWidth-80,Math.max(-r.width+80,r.left+dx))+'px';w.style.top=Math.min(innerHeight-110,Math.max(0,r.top+dy))+'px'}
+    else{w.style.width=Math.max(340,r.width+dx)+'px';w.style.height=Math.max(220,r.height+dy)+'px'}};
+  const up=()=>{h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up)};
+  h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up)})}
+
+/* ---------------- clics globales ---------------- */
+function closePops(except){$$('.pop').forEach(p=>{if(p.id!==except)p.classList.remove('on')});$('#pwrm').classList.remove('on')}
+function togglePop(id){const p=$('#'+id),on=!p.classList.contains('on');closePops();p.classList.toggle('on',on);if(on&&id==='start'){$('#sq').value='';filterStart('');setTimeout(()=>$('#sq').focus(),30)}if(on&&id==='cal')renderCal()}
+document.addEventListener('click',e=>{
+  const t=e.target;
+  const o=t.closest('[data-open]');if(o){openApp(o.dataset.open);return}
+  const tk=t.closest('[data-task]');if(tk){const a=tk.dataset.task,w=wins[a];if(!w)openApp(a);else if(w.classList.contains('focus')&&!w.classList.contains('min')){w.classList.add('min');focus(null)}else{w.classList.remove('min');focus(w)}return}
+  const wb=t.closest('[data-w]');if(wb){const w=wb.closest('.win'),a=w.dataset.app;if(wb.dataset.w==='close')closeWin(a);else if(wb.dataset.w==='min'){w.classList.add('min');focus(null)}else w.classList.toggle('max');return}
+  if(t.closest('#startb')||t.closest('#searchb')){togglePop('start');return}
+  if(t.closest('#qs')){togglePop('quick');return}
+  if(t.closest('#clock')){togglePop('cal');return}
+  if(t.closest('#showdesk')){const vis=Object.values(wins).some(w=>!w.classList.contains('min'));Object.values(wins).forEach(w=>w.classList.toggle('min',vis));focus(null);return}
+  if(t.closest('#pwrb')){$('#pwrm').classList.toggle('on');return}
+  const p=t.closest('[data-p]');if(p){closePops();const k=p.dataset.p;if(k==='lock')lockScreen();else{Object.keys(wins).forEach(closeWin);if(k==='restart')boot();else show('off')}return}
+  if(t.closest('#qopt')){openApp('optimizer');return}
+  if(t.closest('.qt')){t.closest('.qt').classList.toggle('on');if(t.closest('#qgm'))toast('GameMode',$('#qgm').classList.contains('on')?'Modo juego activado: CPU a máxima frecuencia':'Modo juego desactivado');return}
+  if(!t.closest('.pop'))closePops();
+});
+document.addEventListener('keydown',e=>{
+  if($('#game').classList.contains('on')){if(e.key==='Escape')stopGame();if(e.key==='F12'&&e.shiftKey)$('#hud').hidden=!$('#hud').hidden;return}
+  if(!$('#desk').classList.contains('on'))return;
+  if(e.key==='Meta'||(e.key==='F1'&&e.altKey)){e.preventDefault();togglePop('start')}
+  if(e.key==='Escape')closePops();
+});
+function filterStart(q){q=q.toLowerCase().trim();$('#recW').hidden=!!q;$('#pinT').textContent=q?'Resultados':'Anclado';
+  const all=Object.keys(APPS).filter(a=>a!=='welcome');const list=q?all.filter(a=>APPS[a].t.toLowerCase().includes(q)||(a==='exe'&&/exe|wine|windows/.test(q))||(a==='games'&&/steam|jugar|juego/.test(q))):PINNED;
+  $('#pins').innerHTML=list.map(a=>`<button class="app" data-open="${a}">${IC[APPS[a].ic||a]}${esc(APPS[a].t)}</button>`).join('')||'<p style="grid-column:1/-1;color:var(--dim);padding:8px">Sin resultados</p>'}
+$('#sq').addEventListener('input',e=>filterStart(e.target.value));
+$('#sq').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=$('#pins [data-open]');if(b)openApp(b.dataset.open)}});
+function renderCal(){const d=new Date(),y=d.getFullYear(),m=d.getMonth(),first=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate();let c='<tr>';
+  for(let i=0;i<first;i++)c+='<td></td>';for(let i=1;i<=days;i++){c+=`<td class="${i===d.getDate()?'today':''}">${i}</td>`;if((i+first)%7===0)c+='</tr><tr>'}
+  $('#cal').innerHTML=`<b style="font-size:15px">${d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</b><table><tr>${'LMXJVSD'.split('').map(x=>`<th>${x}</th>`).join('')}</tr>${c}</tr></table>`}
+function toast(t,s){const e=document.createElement('div');e.className='toast';e.innerHTML=`<img src="emblem.png" alt=""><div><b>${esc(t)}</b><span>${esc(s)}</span></div>`;$('#toasts').append(e);setTimeout(()=>e.remove(),4200)}
+
+/* ---------------- Optimizer ---------------- */
+let optBody=null;
+function renderOptWin(b){optBody=b;renderOpt()}
+function renderOpt(){
+  if(!optBody||!optBody.isConnected)return;const h=opt.hw,p=opt.p;
+  const nav=[['sum','Resumen'],['hw','Hardware'],['set','Ajustes'],['game','Juegos'],['log','Registro']];
+  optBody.innerHTML=`<div class="opt"><div class="side"><img src="emblem.png" alt=""><div class="nm">Optimizer</div>${nav.map(([k,n])=>`<button data-pg="${k}" class="${opt.page===k?'on':''}">${n}</button>`).join('')}</div><div class="pg" id="optpg"></div></div>`;
+  const pg=optBody.querySelector('#optpg'),ap=opt.applied;
+  if(opt.page==='sum')pg.innerHTML=`<h1>${ap?'Tu equipo está optimizado':'Tu equipo está listo para jugar'}</h1><p>FyahOS ha analizado tu hardware y ha elegido los ajustes más adecuados. Puedes cambiar el perfil o ajustar cada opción.</p>
+   <div class="cards"><div class="cd"><div class="k">Procesador</div><div class="v">${TIER[p.ct]}</div><div class="s">${esc(h.cpu)}</div></div><div class="cd"><div class="k">Gráfica</div><div class="v">${TIER[p.gt]}</div><div class="s">${esc(h.gpu)}</div></div>
+   <div class="cd"><div class="k">Calidad en juegos</div><div class="v">${p.preset}</div><div class="s">${p.res}</div></div><div class="cd"><div class="k">FPS objetivo</div><div class="v">${p.fps}</div><div class="s">Pantalla a ${h.hz} Hz</div></div></div>
+   <div class="cd prof"><b>Perfil</b>${Object.entries(PROFILES).map(([k,t])=>`<label><input type="radio" name="prof" value="${k}" ${k===opt.prof?'checked':''}><span>${t}${k===(isOld(h)?'ligero':'equilibrado')?'<span class="tag">recomendado</span>':''}</span></label>`).join('')}</div>
+   ${p.notes.map(n=>`<div class="cd note">${esc(n)}</div>`).join('')}
+   <div class="row"><span class="grow" style="color:var(--dim)">${ap?`✔ Aplicado el perfil ${esc(ap.prof)}${ap.src!==h.src?' (en otro equipo simulado)':''}`:'Los ajustes aún no se han aplicado.'}</span><button class="btn pri" data-apply>Aplicar ajustes</button></div><div class="prog" hidden><i></i></div>`;
+  if(opt.page==='hw')pg.innerHTML=`<h1>Hardware detectado</h1><p>${esc(h.src)}. ${opt.preset==='real'?'Un navegador solo deja ver parte del hardware; en FyahOS instalado se lee todo desde el sistema.':''}</p>
+   <div class="row" style="margin-bottom:14px"><label for="simsel">Probar con otro equipo:</label><select id="simsel" class="sim">${Object.keys(PRESETS).map(k=>`<option value="${k}" ${k===opt.preset?'selected':''}>${k==='real'?'Este equipo':esc(PRESETS[k].src.replace('Simulado: ',''))}</option>`).join('')}</select></div>
+   ${[['Procesador',`${h.cpu}<br>${h.threads} hilos · hasta ${h.ghz} GHz · x86-64-v${h.x86}`],['Gráficos',`${h.gpu} — ${h.integrated?'integrada':'dedicada'} · Vulkan: ${h.vulkan?'sí':'no'}`],['Memoria',`${h.ram} GB de RAM ${h.ramNote?'('+h.ramNote+')':''}`],['Almacenamiento',{nvme:'SSD NVMe',ssd:'SSD SATA',hdd:'Disco duro mecánico'}[h.disk]+(opt.preset==='real'?' (supuesto: el navegador no lo informa)':'')],['Pantalla y equipo',`${h.w}x${h.h} a ${h.hz} Hz · ${h.laptop?'Portátil':'Sobremesa'} · ${isOld(h)?'Clasificado como equipo modesto → perfil Ligero':'Clasificado como equipo de juego'}`]].map(([k,v])=>`<div class="cd"><b>${k}</b><div style="color:var(--dim)">${v.replace(/</g,'&lt;').replace(/&lt;br>/g,'<br>')}</div></div>`).join('')}
+   <button class="btn" data-rescan>Volver a escanear</button>`;
+  if(opt.page==='set'){let g='';pg.innerHTML=`<h1>Ajustes</h1><p>Cada ajuste explica por qué se ha elegido. Los marcados con ⟳ requieren reiniciar en el sistema real.</p>`+p.set.map(s=>{const head=s.g!==g?`<div class="grp">${s.g}</div>`:'';g=s.g;return head+`<div class="cd set"><label for="s-${s.id}">${s.l}${s.rs?' ⟳':''}</label><select id="s-${s.id}" data-set="${s.id}">${s.o.map(([v,t])=>`<option value="${esc(v)}" ${v===s.v?'selected':''}>${esc(t)}</option>`).join('')}</select><p>${esc(s.r)}</p></div>`}).join('')+`<div class="row" style="margin-top:12px"><button class="btn" data-reset>Restaurar recomendados</button><span class="grow"></span><button class="btn pri" data-apply>Aplicar ajustes</button></div><div class="prog" hidden><i></i></div>`}
+  if(opt.page==='game')pg.innerHTML=`<h1>Juegos</h1><p>Recomendaciones para tus juegos de Steam, Heroic o Lutris.</p>
+   <div class="cd"><b>Configuración recomendada dentro del juego</b><div style="color:var(--dim)">Calidad <b style="color:var(--ink)">${p.preset}</b> · Resolución <b style="color:var(--ink)">${p.res}</b> · Límite <b style="color:var(--ink)">${p.fps} FPS</b>. Activa FSR, DLSS o XeSS en modo «Calidad» si el juego lo ofrece.</div></div>
+   <div class="cd"><b>Opciones de lanzamiento para Steam</b><div class="row" style="margin-top:8px"><code class="grow log" style="min-height:0;padding:8px 10px">${esc(p.launch)}</code><button class="btn" data-copy>Copiar</button></div></div>
+   <div class="cd"><b>Atajos durante la partida</b><div style="color:var(--dim)">Mayús + F12: mostrar u ocultar FPS y temperaturas · Mayús izq. + F1: activar o quitar el límite de FPS</div></div>
+   <div class="cd"><b>Compatibilidad</b><div style="color:var(--dim)">Los juegos con antitrampas a nivel de núcleo (Valorant, Fortnite, algunos Call of Duty) no funcionan en Linux. Consulta protondb.com antes de comprar.</div></div>`;
+  if(opt.page==='log')pg.innerHTML=`<h1>Registro</h1><p>Detalle técnico de lo último que se aplicó.</p><div class="log">${esc(opt.log.join('\n')||'Todavía no se ha aplicado nada.')}</div>`;
+}
+document.addEventListener('click',async e=>{
+  const t=e.target;if(!optBody||!optBody.contains(t))return;
+  const pgb=t.closest('[data-pg]');if(pgb){opt.page=pgb.dataset.pg;renderOpt();return}
+  if(t.closest('[data-rescan]')){opt.hw=opt.preset==='real'?realHW():{...PRESETS[opt.preset]};if(opt.preset==='real')measureHz(opt.hw);opt.p=plan(opt.hw,opt.prof);renderOpt();toast('FyahOS Optimizer','Hardware escaneado de nuevo');return}
+  if(t.closest('[data-reset]')){opt.p=plan(opt.hw,opt.prof);renderOpt();return}
+  if(t.closest('[data-copy]')){try{await navigator.clipboard.writeText(opt.p.launch);t.textContent='Copiado'}catch{t.textContent='Selecciónalo y copia'}return}
+  if(t.closest('[data-apply]')){const b=t.closest('[data-apply]');b.disabled=true;const pr=optBody.querySelector('.prog');pr.hidden=false;const bar=pr.firstElementChild,v=Object.fromEntries(opt.p.set.map(s=>[s.id,s.v]));
+    const L=[`$ pkexec fyah-optimizer-helper apply (perfil ${opt.prof})`,'Escrito /etc/sysctl.d/90-fyahos.conf',`  vm.max_map_count = 2147483642 · tcp ${v.net}`,`Escrito /etc/systemd/zram-generator.conf (zram ${v.zram}%, zstd)`,`Escrito /etc/udev/rules.d/60-fyahos-ioscheduler.rules (${v.io})`,`$ powerprofilesctl set ${v.cpu}`,'Escrito /etc/gamemode.ini',`Escrito /etc/environment.d/90-fyahos-gaming.conf (DirectX → ${v.dx})`,`Escrito /etc/xdg/MangoHud/MangoHud.conf (fps_limit=${v.fps})`,`Escrito /etc/fyahos/desktop-profile (efectos=${v.fx}, indexador=${v.idx})`,`Kernel: ${v.kernel} · Driver: ${v.drv}`,'$ sysctl --system -> 0','Listo.'];
+    for(let i=0;i<L.length;i++){bar.style.width=((i+1)/L.length*100)+'%';await sleep(140)}
+    opt.applied={prof:opt.prof,values:v,src:opt.hw.src};opt.log=L;store.set('applied',opt.applied);store.set('log',L);applyFx(v.fx);
+    toast('Ajustes aplicados',`Perfil ${opt.prof}. Efectos del escritorio: ${{full:'completos',reduced:'reducidos',off:'desactivados'}[v.fx]}.`);renderOpt();return}
+});
+document.addEventListener('change',e=>{const t=e.target;if(!optBody||!optBody.contains(t))return;
+  if(t.name==='prof'){opt.prof=t.value;opt.p=plan(opt.hw,opt.prof);renderOpt()}
+  if(t.id==='simsel'){opt.preset=t.value;opt.hw=t.value==='real'?realHW():{...PRESETS[t.value]};if(t.value==='real')measureHz(opt.hw);opt.prof=isOld(opt.hw)?'ligero':'equilibrado';opt.p=plan(opt.hw,opt.prof);renderOpt()}
+  if(t.dataset.set){const s=opt.p.set.find(x=>x.id===t.dataset.set);s.v=t.value}
+});
+function renderWelcome(b){const h=opt.hw,p=opt.p;
+  b.innerHTML=`<div style="padding:26px 30px;text-align:center"><img src="logo.png" alt="FyahOS" style="height:130px"><h1 style="font-size:24px;margin:14px 0 6px">Tu equipo ya está analizado</h1>
+  <p style="color:var(--dim);margin:0 0 14px">FyahOS ha escaneado tu hardware y recomienda el perfil <b style="color:var(--acc2)">${opt.prof}</b>.</p>
+  <div class="cd" style="text-align:left;color:var(--dim)">Procesador: ${esc(h.cpu)}<br>Gráfica: ${esc(h.gpu)}<br>Memoria: ${h.ram} GB · Pantalla ${h.w}x${h.h}<br><br>En juegos: calidad <b style="color:var(--ink)">${p.preset}</b>, ${p.res}, hasta ${p.fps} FPS.</div>
+  <div class="row" style="margin-top:16px"><button class="btn" data-wl="more">Ver y ajustar</button><span class="grow"></span><button class="btn pri" data-wl="ok">¡A jugar!</button></div></div>`;
+  b.onclick=e=>{const k=e.target.closest('[data-wl]');if(!k)return;store.set('welcomed',true);closeWin('welcome');if(k.dataset.wl==='more')openApp('optimizer')}}
+
+/* ---------------- Explorador ---------------- */
+const FS={
+  'Inicio':[['Documentos','d'],['Descargas','d'],['Imágenes','d'],['Juegos','d'],['notas.txt','f']],
+  'Documentos':[['Presupuesto PC.ods','f'],['Guía de FyahOS.pdf','f']],
+  'Descargas':[['SteamSetup.exe','x'],['EpicInstaller.msi','x'],['Proton-GE-10.tar.gz','f']],
+  'Imágenes':[['fondo-leon.jpg','i'],['captura-partida.png','i']],
+  'Juegos':[['Hollow Knight','d'],['Instalador_Juego.exe','x']],
+  'Hollow Knight':[['hollow_knight.exe','x'],['UnityPlayer.dll','f']],
+};
+function renderFiles(b,start){let cur=start==='pc'?'pc':'Inicio';
+  const draw=()=>{const nav=['Inicio','Documentos','Descargas','Imágenes','Juegos'];
+    let items=cur==='pc'?null:FS[cur]||[];
+    b.innerHTML=`<div class="fx"><nav>${nav.map(n=>`<button data-go="${n}" class="${cur===n?'on':''}"><svg><use href="#i-folder"/></svg>${n}</button>`).join('')}<button data-go="pc" class="${cur==='pc'?'on':''}"><svg><use href="#i-pc"/></svg>Este equipo</button></nav>
+    <div><div class="path">${cur==='pc'?'Este equipo':'Inicio'+(cur!=='Inicio'?' › '+esc(cur):'')}</div>${cur==='pc'?`<div style="padding:14px">${[['Sistema (/)','NVMe · 1 TB',38],['Juegos (/mnt/juegos)','SSD · 2 TB',61],['USB FyahOS','8 GB',72]].map(([n,s,u])=>`<div class="cd"><div class="row"><svg width="34" height="34"><use href="#i-pc"/></svg><div class="grow"><b>${n}</b><div style="color:var(--dim);font-size:12.5px">${s} · ${u}% usado</div><div class="prog" style="margin:6px 0 0"><i style="width:${u}%"></i></div></div></div></div>`).join('')}</div>`:
+    `<div class="files">${items.map(([n,k])=>`<button class="fi" data-f="${esc(n)}" data-k="${k}"><svg><use href="#i-${{d:'folder',f:'file',x:'exe',i:'img'}[k]}"/></svg>${esc(n)}</button>`).join('')}</div><p style="padding:0 14px;color:var(--dim);font-size:12.5px">Archivos de ejemplo. Doble clic en un .exe para ver cómo se ejecuta.</p>`}</div></div>`};
+  b.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){cur=g.dataset.go;draw()}});
+  b.addEventListener('dblclick',e=>{const f=e.target.closest('[data-f]');if(!f)return;const k=f.dataset.k,n=f.dataset.f;if(k==='d'){cur=n;draw()}else if(k==='x')runExe({name:n,size:null})
+    else toast(n,k==='i'?'Se abriría en el visor de imágenes Gwenview':'Se abriría con su aplicación predeterminada')});
+  draw()}
+
+/* ---------------- Ejecutar .exe ---------------- */
+let exeBody=null;
+function renderExe(b){exeBody=b;b.innerHTML=`<div class="drop" id="drop"><svg><use href="#i-exe"/></svg><b>Arrastra aquí un programa de Windows</b>.exe, .msi, .bat o .lnk — o <label style="color:var(--acc2);cursor:pointer;text-decoration:underline">elige uno de tu ordenador<input type="file" id="exef" accept=".exe,.msi,.bat,.lnk" hidden></label><div style="font-size:12.5px;margin-top:8px">El archivo no sale de tu navegador: solo se lee su cabecera.</div></div><div id="exeout" style="padding:0 18px 18px"></div>`;
+  const d=b.querySelector('#drop');d.ondragover=e=>{e.preventDefault();d.classList.add('hov')};d.ondragleave=()=>d.classList.remove('hov');
+  d.ondrop=e=>{e.preventDefault();d.classList.remove('hov');const f=e.dataTransfer.files[0];if(f)runExe(f)};b.querySelector('#exef').onchange=e=>{const f=e.target.files[0];if(f)runExe(f)}}
+async function peInfo(f){if(!f||!f.slice)return null;try{const buf=new DataView(await f.slice(0,4096).arrayBuffer());if(buf.getUint16(0,true)!==0x5a4d)return 'No es un ejecutable de Windows válido (falta la firma MZ)';
+  const pe=buf.getUint32(0x3c,true);if(pe+26>buf.byteLength||buf.getUint32(pe,true)!==0x4550)return 'Ejecutable de MS-DOS (16 bits)';
+  const mach=buf.getUint16(pe+4,true),magic=buf.getUint16(pe+24,true),sub=buf.getUint16(pe+24+68,true);
+  const arch={0x14c:'x86 (32 bits)',0x8664:'x86-64 (64 bits)',0xaa64:'ARM64'}[mach]||'desconocida';
+  return `Arquitectura ${arch} · ${magic===0x20b?'PE32+':'PE32'} · ${sub===2?'programa con ventanas':sub===3?'programa de consola':'subsistema '+sub}`}catch{return null}}
+async function runExe(f){openApp('exe');const out=exeBody.querySelector('#exeout'),info=await peInfo(f),gl=opt.applied?.values?.dx||(opt.hw.vulkan?'vulkan':'opengl');
+  const size=f.size?` · ${(f.size/1048576).toFixed(1)} MB`:'';
+  out.innerHTML=`<div class="cd"><div class="row"><svg width="36" height="36"><use href="#i-exe"/></svg><div class="grow"><b>${esc(f.name)}</b><div style="color:var(--dim);font-size:12.5px">${esc(info||'Archivo de ejemplo')}${size}</div></div></div><div class="prog"><i></i></div><div class="log" style="min-height:0" id="exelog"></div></div>`;
+  const bar=out.querySelector('.prog i'),lg=out.querySelector('#exelog');
+  const steps=[`$ fyah-run-exe "${f.name}"`,'Prefijo de Wine: ~/.local/share/fyahos/windows',gl==='vulkan'?'DirectX 9/10/11 → Vulkan (DXVK) · DirectX 12 → VKD3D-Proton':'Sin Vulkan: DirectX → OpenGL (WineD3D)','Carpetas Documentos, Descargas y Escritorio enlazadas','GameMode activado · prioridad alta',/\.msi$/i.test(f.name)?'$ wine msiexec /i …':'$ gamemoderun wine …'];
+  for(let i=0;i<steps.length;i++){lg.textContent+=(i?'\n':'')+steps[i];bar.style.width=((i+1)/steps.length*100)+'%';await sleep(380)}
+  lg.textContent+='\n\nEn FyahOS instalado, el programa se abriría ahora como una aplicación más\ny aparecería en el menú inicio. Esta versión web no puede ejecutarlo.';
+  toast('GameMode','Modo juego activado para '+f.name)}
+
+/* ---------------- Biblioteca de juegos ---------------- */
+const GAMES=[['Cyberpunk 2077','plat','#f3e600','#1b1b1b','DX12 · VKD3D-Proton'],['Elden Ring','plat','#3b3222','#d8c38a','DX12 · VKD3D-Proton'],['Hollow Knight','plat','#1d2433','#e8eef7','Nativo de Linux'],['Counter-Strike 2','plat','#2c3e50','#f0a830','Vulkan nativo'],['Baldur’s Gate 3','plat','#4a1d1d','#f1d39a','DX11 · DXVK'],['Red Dead Redemption 2','gold','#7a1c12','#f4e2c8','Vulkan · Proton'],['Hogwarts Legacy','gold','#232038','#cfc3a0','DX12 · VKD3D-Proton'],['Valorant','no','#ff4655','#111','Antitrampas Vanguard (núcleo)']];
+function renderGames(b){b.innerHTML=`<div style="padding:16px 18px 0"><h1 style="font-size:22px;margin:0">Biblioteca</h1><p style="color:var(--dim);margin:4px 0 0">Juegos de ejemplo con su compatibilidad real según ProtonDB. Pulsa Jugar para ver cómo arranca uno.</p></div><div class="lib">${GAMES.map(([n,r,bg,fg,tech],i)=>`<div class="gm"><div class="art" style="background:linear-gradient(135deg,${bg},#000);color:${fg}">${esc(n)}</div><div class="info"><span class="badge b-${r}">${{plat:'Platino',gold:'Oro',no:'No funciona'}[r]}</span><small>${esc(tech)}</small><button class="btn ${r==='no'?'':'pri'}" data-play="${i}" ${r==='no'?'disabled':''}>${r==='no'?'Incompatible':'Jugar'}</button></div></div>`).join('')}</div>`;
+  b.onclick=e=>{const p=e.target.closest('[data-play]');if(p)playGame(+p.dataset.play)}}
+let gameRaf=0;
+async function playGame(i){const g=GAMES[i],p=opt.p;toast('GameMode','Modo juego activado: '+g[0]);await sleep(600);
+  $('#game').classList.add('on');$('#hud').hidden=!!(opt.applied&&false);$('#gtitle').innerHTML=`${esc(g[0])}<small>${esc(p.preset)} · ${esc(p.res)} · límite ${p.fps} FPS — demostración</small>`;
+  const cv=$('#gcv'),ctx=cv.getContext('2d');let t=0,last=performance.now(),fpsS=p.fps;
+  const loop=now=>{cv.width=innerWidth;cv.height=innerHeight;const W=cv.width,H=cv.height;t+=(now-last)/1000;last=now;
+    const gr=ctx.createLinearGradient(0,0,0,H);gr.addColorStop(0,g[2]);gr.addColorStop(1,'#050303');ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+    for(let l=0;l<3;l++){ctx.fillStyle=`rgba(0,0,0,${.25+l*.22})`;ctx.beginPath();ctx.moveTo(0,H);for(let x=0;x<=W;x+=20)ctx.lineTo(x,H*(.55+l*.12)+Math.sin(x/(140-l*30)+t*(.3+l*.35))*40*(l+1)*.6);ctx.lineTo(W,H);ctx.fill()}
+    fpsS+=((p.fps-Math.random()*p.fps*.06)-fpsS)*.1;const f=Math.round(fpsS),ft=(1000/f).toFixed(1);
+    $('#hud').innerHTML=`<b>GPU</b> ${55+Math.round(Math.random()*30)}% <span class="c">${61+Math.round(Math.random()*6)}°C</span><br><b>CPU</b> ${30+Math.round(Math.random()*25)}% <span class="c">${55+Math.round(Math.random()*8)}°C</span><br><b>RAM</b> ${(opt.hw.ram*.45).toFixed(1)} GB<br><b>FPS</b> <span style="font-size:18px">${f}</span> · ${ft} ms<br>${esc(g[4])}<br>GameMode · ${esc(opt.applied?.values?.kernel||'xanmod')}`;
+    gameRaf=requestAnimationFrame(loop)};gameRaf=requestAnimationFrame(loop)}
+function stopGame(){cancelAnimationFrame(gameRaf);$('#game').classList.remove('on');toast('GameMode','Modo juego desactivado')}
+$('#gexit').onclick=stopGame;
+
+/* ---------------- Terminal ---------------- */
+let termState=null;
+function renderTerm(b){termState={b,hist:[]};b.innerHTML=`<div class="term"><pre>FyahOS 1.0 (Gaming Edition) — escribe <span class="a">help</span> para ver los comandos.</pre><div class="out"></div><div><span class="p">jugador@fyahos</span>:<span class="a">~</span>$ <input aria-label="Comando" spellcheck="false"></div></div>`;
+  const inp=b.querySelector('input');b.querySelector('.term').onclick=()=>inp.focus();setTimeout(()=>inp.focus(),50);
+  inp.onkeydown=e=>{if(e.key!=='Enter')return;const c=inp.value.trim();inp.value='';const o=b.querySelector('.out');o.insertAdjacentHTML('beforeend',`<pre><span class="p">jugador@fyahos</span>:<span class="a">~</span>$ ${esc(c)}</pre>`);if(c)o.insertAdjacentHTML('beforeend',`<pre>${cmd(c)}</pre>`);b.querySelector('.term').scrollTop=1e9}}
+function cmd(c){const h=opt.hw,p=opt.p,[a,...r]=c.split(/\s+/);
+  if(a==='clear'){setTimeout(()=>{termState.b.querySelector('.out').innerHTML=''});return ''}
+  const C={
+   help:()=>'neofetch · fyah-optimizer scan · fyah-optimizer plan · uname -a · free -h · gamemoded -s · wine --version · open <app> · clear',
+   neofetch:()=>`<span class="a">     ▄▄▄▄▄</span>      <span class="p">jugador</span>@<span class="p">fyahos</span>
+<span class="a">   ▄█▀ █ ▀█▄</span>    ─────────────
+<span class="a">  █▀  ▄█▄  ▀█</span>   <span class="a">SO</span>: FyahOS 1.0 Gaming Edition x86_64
+<span class="a">  █  █▀ ▀█  █</span>   <span class="a">Base</span>: Kubuntu 26.04 LTS
+<span class="a">  █▄  ▀▄▀  ▄█</span>   <span class="a">Kernel</span>: 7.0.4-${esc(opt.applied?.values?.kernel||'xanmod1')}
+<span class="a">   ▀█▄▄▄▄▄█▀</span>    <span class="a">Escritorio</span>: KDE Plasma 6.6 (Wayland)
+                <span class="a">CPU</span>: ${esc(h.cpu)} (${h.threads})
+                <span class="a">GPU</span>: ${esc(h.gpu)}
+                <span class="a">Memoria</span>: ${(h.ram*.18).toFixed(1)} GiB / ${h.ram} GiB
+                <span class="a">Perfil</span>: ${esc(opt.applied?.prof||opt.prof)}`,
+   'fyah-optimizer':()=>r[0]==='plan'?esc(JSON.stringify({perfil:opt.prof,calidad:p.preset,resolucion:p.res,fps:p.fps,lanzar:p.launch},null,2)):esc(JSON.stringify({cpu:h.cpu,hilos:h.threads,gpu:h.gpu,vulkan:h.vulkan,ram_gb:h.ram,disco:h.disk,pantalla:`${h.w}x${h.h}@${h.hz}`},null,2)),
+   uname:()=>`Linux fyahos 7.0.4-${esc(opt.applied?.values?.kernel||'xanmod1')} #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux`,
+   free:()=>`               total     usado     libre\nMem:          ${h.ram}Gi    ${(h.ram*.18).toFixed(1)}Gi    ${(h.ram*.82).toFixed(1)}Gi\nSwap (zram):   ${(h.ram*(+(opt.applied?.values?.zram||50))/100).toFixed(1)}Gi    0B`,
+   gamemoded:()=>$('#qgm').classList.contains('on')?'gamemode está activo':'gamemode está inactivo',
+   wine:()=>'wine-10.20 (Staging)',
+   open:()=>{const m={optimizer:'optimizer',archivos:'files',files:'files',juegos:'games',games:'games',ajustes:'settings',settings:'settings',exe:'exe'}[r[0]];if(m){setTimeout(()=>openApp(m));return 'Abriendo…'}return 'Uso: open optimizer|archivos|juegos|ajustes|exe'},
+   sudo:()=>'[sudo] contraseña para jugador: buen intento 😉',
+  };return C[a]?C[a]():`${esc(a)}: orden no encontrada. Escribe help.`}
+
+/* ---------------- Ajustes ---------------- */
+const WPS={leon:['Fyah León','url(wallpaper.jpg)'],brasa:['Brasas','radial-gradient(circle at 50% 110%,#7a2410,#1e0a08 55%,#0b0708)'],eclipse:['Eclipse','radial-gradient(circle at 70% 45%,#0b0708 18%,#ff6a2a 19%,#5a160a 21%,#140808 45%,#070405)'],noche:['Noche','linear-gradient(160deg,#1b1015,#0a0a14)']};
+function setWp(k){$('#desk').style.background=`${WPS[k][1]} center/cover no-repeat, #120a0a`;store.set('wp',k)}
+setWp(store.get('wp','leon')in WPS?store.get('wp','leon'):'leon');
+function renderSettings(b){const draw=()=>{const cur=store.get('wp','leon'),fx=opt.applied?.values?.fx||'full';
+  b.innerHTML=`<div class="pg"><h1>Personalización</h1><p>Fondo de escritorio, efectos y datos del sistema.</p>
+  <div class="grp">Fondo de escritorio</div><div class="stg">${Object.entries(WPS).map(([k,[n,bg]])=>`<button class="wp ${k===cur?'on':''}" data-wp="${k}" style="background:${bg} center/cover" aria-label="${n}"></button>`).join('')}</div>
+  <div class="grp">Efectos visuales</div><div class="cd set"><label for="fxsel">Animaciones y transparencias</label><select id="fxsel"><option value="full" ${fx==='full'?'selected':''}>Completos</option><option value="reduced" ${fx==='reduced'?'selected':''}>Reducidos</option><option value="off" ${fx==='off'?'selected':''}>Desactivados (equipos antiguos)</option></select><p>El Optimizer lo ajusta solo según tu equipo; aquí puedes cambiarlo a mano.</p></div>
+  <div class="grp">Acerca de</div><div class="cd" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><img src="logo.png" alt="" style="height:90px"><div style="color:var(--dim)"><b style="color:var(--ink)">FyahOS 1.0 — Gaming Edition</b><br>Basado en Kubuntu 26.04 LTS · KDE Plasma 6.6 · Linux 7.0<br>Compatibilidad Windows: Wine Staging, Proton, DXVK, VKD3D-Proton<br>Esta es una versión web de demostración; el sistema real se instala desde la ISO.</div></div>
+  <div class="row" style="margin-top:12px"><button class="btn" data-resetall>Restablecer la demo</button></div></div>`};draw();
+  b.onclick=e=>{const w=e.target.closest('[data-wp]');if(w){setWp(w.dataset.wp);draw()}if(e.target.closest('[data-resetall]')){try{Object.keys(localStorage).filter(k=>k.startsWith('fyah.')).forEach(k=>localStorage.removeItem(k))}catch{}location.reload()}};
+  b.onchange=e=>{if(e.target.id==='fxsel'){applyFx(e.target.value);if(opt.applied){opt.applied.values.fx=e.target.value;store.set('applied',opt.applied)}else{opt.applied={prof:opt.prof,values:{fx:e.target.value},src:opt.hw.src}}}}}
+
+taskbar();boot();
+}
+</script>
+</body>
+</html>

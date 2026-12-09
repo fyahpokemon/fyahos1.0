@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Programa de Windows
+Comment=Ejecutar con la capa de compatibilidad de FyahOS
+Exec=fyah-run-exe %f
+Icon=fyahos-windows
+Terminal=false
+NoDisplay=true
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/x-msi;application/x-ms-shortcut;application/x-bat;application/vnd.microsoft.portable-executable;application/x-wine-extension-msp;

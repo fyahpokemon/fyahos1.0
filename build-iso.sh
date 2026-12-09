@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  FyahOS — construcción de la ISO instalable
+#  Parte de la ISO oficial de Kubuntu 26.04 LTS, la personaliza en un chroot y
+#  genera FyahOS-<versión>-amd64.iso arrancable en BIOS y UEFI (Secure Boot incluido).
+#
+#  Requisitos (Ubuntu/Debian x86_64 o WSL2 con Ubuntu, ~40 GB libres, internet):
+#     sudo apt install squashfs-tools xorriso wget rsync librsvg2-bin
+#  Uso:
+#     sudo bash build/build-iso.sh                 # descarga la ISO base si hace falta
+#     sudo bash build/build-iso.sh ruta/base.iso   # usa una ISO de Kubuntu ya descargada
+# =============================================================================
+set -euo pipefail
+
+PROJECT="$(cd "$(dirname "$0")/.." && pwd)"
+VERSION="$(tr -d '\r\n' < "$PROJECT/VERSION")"
+BASE_URL="${BASE_URL:-https://cdimage.ubuntu.com/kubuntu/releases/26.04/release}"
+WORK="${WORK:-$PROJECT/build/work}"
+OUT="${OUT:-$PROJECT/build/FyahOS-$VERSION-amd64.iso}"
+BASE_ISO="${1:-}"
+
+c() { printf '\n\e[1;38;5;202m[FyahOS]\e[0m %s\n' "$*"; }
+die() { printf '\n\e[1;31m[FyahOS] ERROR:\e[0m %s\n' "$*" >&2; exit 1; }
+
+[[ $EUID -eq 0 ]] || die "Ejecuta este script con sudo."
+for t in unsquashfs mksquashfs xorriso wget rsync chroot; do
+  command -v "$t" >/dev/null || die "Falta '$t'. Instala: sudo apt install squashfs-tools xorriso wget rsync"
+done
+case "$PROJECT" in
+  /mnt/[a-z]/*) die "El proyecto está en un disco de Windows ($PROJECT). Cópialo dentro de WSL, por ejemplo:
+  cp -r \"$PROJECT\" ~/fyahos && cd ~/fyahos && sudo bash build/build-iso.sh" ;;
+esac
+
+# Archivos editados en Windows pueden traer saltos de línea CRLF: se normalizan a LF
+find "$PROJECT" -path "$PROJECT/build/work" -prune -o -type f \
+  \( -name '*.sh' -o -name '*.py' -o -name '*.list' -o -name '*.desktop' -o -name '*.service' \
+     -o -name '*.conf' -o -name '*.js' -o -name '*.qml' -o -name '*.script' -o -name 'VERSION' \
+     -o -path '*/bin/*' -o -path '*/xdg/*' \) -print0 | xargs -0 sed -i 's/\r$//'
+
+ROOTFS="$WORK/rootfs"; ISODIR="$WORK/iso"
+cleanup() {
+  for m in fyahos-src run dev/pts dev proc sys; do
+    mountpoint -q "$ROOTFS/$m" 2>/dev/null && umount -lf "$ROOTFS/$m"
+  done
+  rmdir "$ROOTFS/fyahos-src" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+# --------------------------------------------------------------- 0. recursos gráficos
+c "Comprobando logo y fondos"
+[[ -f "$PROJECT/branding/png/fyahos-logo-1024.png" ]] || bash "$PROJECT/branding/tools/export_png.sh"
+for f in fyahos-desktop-3840x2160.jpg fyahos-lockscreen.jpg; do
+  [[ -f "$PROJECT/branding/wallpapers/$f" ]] || die "Falta branding/wallpapers/$f (ver README, sección Fondos)."
+done
+
+# --------------------------------------------------------------- 1. ISO base
+if [[ -z "$BASE_ISO" ]]; then
+  # Ubuntu sustituye la ISO en cada versión puntual (26.04.1, 26.04.2...): se toma la publicada
+  wget -q -O "$PROJECT/build/SHA256SUMS" "$BASE_URL/SHA256SUMS" || die "No se pudo contactar con $BASE_URL"
+  BASE_ISO_NAME="${BASE_ISO_NAME:-$(grep -oE 'kubuntu-[0-9.]+-desktop-amd64\.iso' "$PROJECT/build/SHA256SUMS" | sort -V | tail -n1)}"
+  [[ -n "$BASE_ISO_NAME" ]] || die "No se encontró la ISO de Kubuntu en $BASE_URL"
+  BASE_ISO="$PROJECT/build/$BASE_ISO_NAME"
+  check() { (cd "$PROJECT/build" && grep " \*\?$BASE_ISO_NAME\$" SHA256SUMS | sha256sum -c --status -); }
+  if [[ ! -f "$BASE_ISO" ]] || ! check; then
+    c "Descargando $BASE_ISO_NAME"
+    wget -c -q --show-progress -O "$BASE_ISO" "$BASE_URL/$BASE_ISO_NAME"
+    check || die "La suma SHA256 de la ISO no coincide. Bórrala y vuelve a intentarlo."
+  fi
+fi
+[[ -f "$BASE_ISO" ]] || die "No existe la ISO base: $BASE_ISO"
+
+# --------------------------------------------------------------- 2. extraer
+c "Extrayendo la ISO base"
+rm -rf "$WORK"; mkdir -p "$ISODIR"
+xorriso -osirrox on -indev "$BASE_ISO" -extract / "$ISODIR" >/dev/null 2>&1
+chmod -R u+w "$ISODIR"
+
+SQUASH="$ISODIR/casper/filesystem.squashfs"
+if [[ ! -f "$SQUASH" ]]; then
+  ls "$ISODIR"/casper/*.squashfs >/dev/null 2>&1 && die "Esta ISO usa imágenes por capas (*.squashfs múltiples). \
+Usa la ISO de Kubuntu (con Calamares), no la de Ubuntu con el instalador nuevo."
+  die "No se encontró casper/filesystem.squashfs en la ISO."
+fi
+
+c "Descomprimiendo el sistema de archivos (tarda unos minutos)"
+unsquashfs -f -d "$ROOTFS" "$SQUASH" >/dev/null
+
+# --------------------------------------------------------------- 3. chroot
+c "Preparando el chroot"
+mount --bind /dev "$ROOTFS/dev"; mount --bind /dev/pts "$ROOTFS/dev/pts"
+mount -t proc proc "$ROOTFS/proc"; mount -t sysfs sys "$ROOTFS/sys"; mount -t tmpfs tmpfs "$ROOTFS/run"
+mkdir -p "$ROOTFS/fyahos-src"; mount --bind "$PROJECT" "$ROOTFS/fyahos-src"
+cp -L /etc/resolv.conf "$ROOTFS/etc/resolv.conf.fyahos" 2>/dev/null || true
+mv -f "$ROOTFS/etc/resolv.conf" "$ROOTFS/etc/resolv.conf.orig" 2>/dev/null || true
+cp "$ROOTFS/etc/resolv.conf.fyahos" "$ROOTFS/etc/resolv.conf"
+# Evitar que los servicios arranquen dentro del chroot
+printf '#!/bin/sh\nexit 101\n' > "$ROOTFS/usr/sbin/policy-rc.d"; chmod +x "$ROOTFS/usr/sbin/policy-rc.d"
+
+c "Personalizando FyahOS dentro del chroot"
+chroot "$ROOTFS" /bin/bash /fyahos-src/system/customize.sh
+
+c "Regenerando initramfs (con la animación de arranque de FyahOS)"
+chroot "$ROOTFS" update-initramfs -u -k all
+
+# deshacer los cambios temporales del chroot
+rm -f "$ROOTFS/usr/sbin/policy-rc.d" "$ROOTFS/etc/resolv.conf.fyahos"
+mv -f "$ROOTFS/etc/resolv.conf.orig" "$ROOTFS/etc/resolv.conf" 2>/dev/null || rm -f "$ROOTFS/etc/resolv.conf"
+cleanup
+
+# --------------------------------------------------------------- 4. núcleo e initrd de la sesión live
+c "Copiando núcleo e initrd"
+KVER="$(ls -1 "$ROOTFS"/boot/vmlinuz-* | sed 's|.*/vmlinuz-||' | grep -v xanmod | sort -V | tail -n1)"
+cp "$ROOTFS/boot/vmlinuz-$KVER" "$ISODIR/casper/vmlinuz"
+cp "$ROOTFS/boot/initrd.img-$KVER" "$ISODIR/casper/initrd"
+
+# --------------------------------------------------------------- 5. squashfs
+c "Comprimiendo el sistema (zstd, puede tardar 10-30 min)"
+chroot "$ROOTFS" dpkg-query -W --showformat='${Package} ${Version}\n' > "$ISODIR/casper/filesystem.manifest"
+rm -f "$SQUASH"
+mksquashfs "$ROOTFS" "$SQUASH" -comp zstd -Xcompression-level 19 -b 1M -noappend \
+  -e fyahos-src >/dev/null
+du -sx --block-size=1 "$ROOTFS" | cut -f1 > "$ISODIR/casper/filesystem.size"
+
+# --------------------------------------------------------------- 6. menú de arranque de la ISO
+c "Aplicando la marca FyahOS al arranque de la ISO"
+echo "FyahOS $VERSION \"Gaming Edition\" - amd64 ($(date +%Y%m%d))" > "$ISODIR/.disk/info"
+install -d "$ISODIR/boot/grub/themes"
+cp -r "$PROJECT/theme/grub/fyahos" "$ISODIR/boot/grub/themes/"
+cp "$ROOTFS/boot/grub/themes/fyahos/dejavu-18.pf2" "$ISODIR/boot/grub/themes/fyahos/" 2>/dev/null || true
+GRUBCFG="$ISODIR/boot/grub/grub.cfg"
+if [[ -f "$GRUBCFG" ]]; then
+  sed -i -E 's/Kubuntu|Ubuntu/FyahOS/g; s/(Try or Install|Probar o instalar) FyahOS/Probar o instalar FyahOS/' "$GRUBCFG"
+  grep -q 'themes/fyahos' "$GRUBCFG" || sed -i '1i\
+if loadfont /boot/grub/themes/fyahos/dejavu-18.pf2 ; then\
+  set gfxmode=auto\
+  insmod gfxterm\
+  insmod png\
+  terminal_output gfxterm\
+  set theme=/boot/grub/themes/fyahos/theme.txt\
+fi' "$GRUBCFG"
+fi
+if [[ -f "$GRUBCFG" ]] && ! grep -q 'gráficas antiguas' "$GRUBCFG"; then
+  cat >> "$GRUBCFG" <<'GRUBEOF'
+
+menuentry "FyahOS — modo compatibilidad (gráficas antiguas)" {
+	set gfxpayload=keep
+	linux	/casper/vmlinuz nomodeset quiet splash ---
+	initrd	/casper/initrd
+}
+menuentry "FyahOS — cargar en RAM (más fluido desde USB, requiere 8 GB)" {
+	set gfxpayload=keep
+	linux	/casper/vmlinuz toram quiet splash ---
+	initrd	/casper/initrd
+}
+GRUBEOF
+fi
+
+c "Recalculando sumas de verificación"
+(cd "$ISODIR" && find . -type f ! -name md5sum.txt ! -path './boot/grub/i386-pc/*' ! -path './isolinux/*' \
+  -print0 | xargs -0 md5sum > md5sum.txt)
+
+# --------------------------------------------------------------- 7. ISO final
+c "Generando $OUT"
+rm -f "$OUT"
+# "replay" reutiliza exactamente los registros de arranque BIOS/UEFI (y Secure Boot) de la ISO oficial
+xorriso -indev "$BASE_ISO" -outdev "$OUT" -volid "FYAHOS_${VERSION//./_}" \
+  -map "$ISODIR" / -boot_image any replay -compliance no_emul_toc -padding 0 >/dev/null 2>&1 \
+  || die "xorriso no pudo generar la ISO."
+(cd "$(dirname "$OUT")" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256")
+
+c "¡Listo! $(du -h "$OUT" | cut -f1)  ->  $OUT"
+echo "Grábala en un USB con Ventoy, Rufus o balenaEtcher."
+echo "Desde WSL, cópiala a Windows con:  cp \"$OUT\" /mnt/c/Users/\$USUARIO_WINDOWS/Downloads/"

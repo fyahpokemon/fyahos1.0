@@ -1,0 +1,12 @@
+[Unit]
+Description=FyahOS — restaurar perfil de energía de la CPU
+After=power-profiles-daemon.service
+Requires=power-profiles-daemon.service
+ConditionPathExists=/etc/fyahos/cpu-profile
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'powerprofilesctl set "$(cat /etc/fyahos/cpu-profile)"'
+
+[Install]
+WantedBy=multi-user.target

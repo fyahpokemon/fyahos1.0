@@ -1,0 +1,7 @@
+[Default Applications]
+application/x-ms-dos-executable=fyahos-windows-app.desktop
+application/x-msdownload=fyahos-windows-app.desktop
+application/vnd.microsoft.portable-executable=fyahos-windows-app.desktop
+application/x-msi=fyahos-windows-app.desktop
+application/x-ms-shortcut=fyahos-windows-app.desktop
+application/x-bat=fyahos-windows-app.desktop

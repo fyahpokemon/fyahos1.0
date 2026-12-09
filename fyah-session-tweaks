@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# FyahOS — aplica al usuario los ajustes de escritorio elegidos por el Optimizer
+# (efectos visuales e indexador). Se ejecuta al iniciar sesión y solo actúa si algo cambió.
+set -u
+CONF=/etc/fyahos/desktop-profile
+[[ -r "$CONF" ]] || exit 0
+STAMP="${XDG_CONFIG_HOME:-$HOME/.config}/fyahos/desktop-profile.applied"
+cmp -s "$CONF" "$STAMP" 2>/dev/null && exit 0
+effects=full; indexer=off
+# shellcheck disable=SC1090
+. "$CONF"
+KW=$(command -v kwriteconfig6 || command -v kwriteconfig5) || exit 0
+
+case "$effects" in
+  off)     anim=0;   blur=false ;;
+  reduced) anim=0.5; blur=false ;;
+  *)       anim=1;   blur=true  ;;
+esac
+$KW --file kdeglobals --group KDE --key AnimationDurationFactor "$anim"
+for fx in blur contrast; do $KW --file kwinrc --group Plugins --key "${fx}Enabled" "$blur"; done
+for fx in slidingpopups fadingpopups scale maximize; do
+  $KW --file kwinrc --group Plugins --key "${fx}Enabled" "$([[ $effects == off ]] && echo false || echo true)"
+done
+# Barra opaca (sin transparencia) en modo sin efectos
+[[ $effects == off ]] && $KW --file plasmashellrc --group PlasmaViews --key panelOpacity 1
+
+if [[ $indexer == off ]]; then
+  $KW --file baloofilerc --group "Basic Settings" --key Indexing-Enabled false
+  command -v balooctl6 >/dev/null && balooctl6 disable >/dev/null 2>&1
+else
+  $KW --file baloofilerc --group "Basic Settings" --key Indexing-Enabled true
+  command -v balooctl6 >/dev/null && balooctl6 enable >/dev/null 2>&1
+fi
+
+# recargar KWin sin cerrar sesión
+for q in qdbus6 qdbus; do command -v $q >/dev/null && { $q org.kde.KWin /KWin reconfigure >/dev/null 2>&1; break; }; done
+mkdir -p "$(dirname "$STAMP")" && cp "$CONF" "$STAMP"

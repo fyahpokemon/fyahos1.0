@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=FyahOS — Bienvenida
+Exec=fyah-optimizer --first-run
+Icon=fyahos
+Terminal=false
+NoDisplay=true
+X-KDE-autostart-phase=2

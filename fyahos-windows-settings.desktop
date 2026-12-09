@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Compatibilidad con Windows
+Comment=Configurar Wine: versión de Windows, bibliotecas y gráficos
+Exec=sh -c "WINEPREFIX=$HOME/.local/share/fyahos/windows winecfg"
+Icon=fyahos-windows
+Categories=System;Settings;

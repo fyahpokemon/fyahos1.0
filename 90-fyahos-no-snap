@@ -1,0 +1,4 @@
+# FyahOS no usa snap: arranque más rápido y menos procesos en segundo plano
+Package: snapd
+Pin: release a=*
+Pin-Priority: -10

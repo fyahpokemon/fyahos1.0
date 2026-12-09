@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# FyahOS — personalización del sistema. Se ejecuta DENTRO del chroot de la imagen
+# (lo lanza build/build-iso.sh). El proyecto se monta en /fyahos-src.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+SRC=/fyahos-src
+VERSION="$(tr -d '\r\n' < "$SRC/VERSION")"
+CODENAME="$(. /etc/os-release && echo "${VERSION_CODENAME:-resolute}")"
+APT=(apt-get -y -q -o Dpkg::Options::=--force-confnew --no-install-recommends)
+log() { printf '\n\e[1;38;5;208m==> %s\e[0m\n' "$*"; }
+
+log "Repositorios base (main, universe, multiverse) y arquitectura i386 para juegos de 32 bits"
+dpkg --add-architecture i386
+if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
+  sed -i -E 's/^Components:.*/Components: main restricted universe multiverse/' /etc/apt/sources.list.d/ubuntu.sources
+fi
+apt-get update -q
+"${APT[@]}" install ca-certificates curl gpg software-properties-common
+
+log "Fuera snap: Firefox pasa a paquete .deb oficial de Mozilla"
+cp -a "$SRC/system/overlay/etc/apt/preferences.d/." /etc/apt/preferences.d/
+if command -v snap >/dev/null; then
+  for s in $(snap list 2>/dev/null | awk 'NR>1{print $1}' | tac); do snap remove --purge "$s" || true; done
+fi
+apt-get purge -y -q snapd 'firefox*' 2>/dev/null || true
+rm -rf /var/cache/snapd /snap /var/snap /var/lib/snapd
+install -d -m755 /etc/apt/keyrings
+curl -fsSL https://packages.mozilla.org/apt/repo-signing-key.gpg -o /etc/apt/keyrings/packages.mozilla.org.asc
+echo "deb [signed-by=/etc/apt/keyrings/packages.mozilla.org.asc] https://packages.mozilla.org/apt mozilla main" \
+  > /etc/apt/sources.list.d/mozilla.list
+
+log "Repositorio XanMod (núcleos optimizados para baja latencia)"
+curl -fsSL https://dl.xanmod.org/archive.key | gpg --dearmor --yes -o /etc/apt/keyrings/xanmod-archive-keyring.gpg
+echo "deb [signed-by=/etc/apt/keyrings/xanmod-archive-keyring.gpg] http://deb.xanmod.org releases main" \
+  > /etc/apt/sources.list.d/xanmod-release.list
+
+log "Repositorio WineHQ (Wine Staging, la versión más compatible con programas de Windows)"
+WINE_PKGS=(winehq-staging)
+curl -fsSL https://dl.winehq.org/wine-builds/winehq.key | gpg --dearmor --yes -o /etc/apt/keyrings/winehq-archive.key
+if curl -fsI "https://dl.winehq.org/wine-builds/ubuntu/dists/$CODENAME/winehq-$CODENAME.sources" >/dev/null; then
+  curl -fsSL "https://dl.winehq.org/wine-builds/ubuntu/dists/$CODENAME/winehq-$CODENAME.sources" \
+    -o "/etc/apt/sources.list.d/winehq-$CODENAME.sources"
+else
+  echo "WineHQ aún no publica paquetes para $CODENAME: se usa el Wine de Ubuntu."
+  WINE_PKGS=(wine wine64 wine32:i386)
+fi
+apt-get update -q
+
+log "Aceptar la licencia de las fuentes de Microsoft y de Steam"
+echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true" | debconf-set-selections
+echo "steam steam/question select I AGREE" | debconf-set-selections
+echo "steam steam/license note ''" | debconf-set-selections
+
+log "Paquetes de FyahOS"
+mapfile -t PKGS < <(tr -d '\r' < "$SRC/system/packages.list" | grep -vE '^\s*(#|$)')
+"${APT[@]}" install "${PKGS[@]}" "${WINE_PKGS[@]}" firefox firefox-l10n-es-es
+# opcionales: si alguno no existe en esta versión de Ubuntu, no se detiene la construcción
+while read -r p; do
+  [[ -z "$p" || "$p" == \#* ]] && continue
+  "${APT[@]}" install "$p" || echo "AVISO: no se pudo instalar $p"
+done < <(tr -d '\r' < "$SRC/system/packages-optional.list")
+
+log "Flatpak + Flathub: Heroic (Epic/GOG), ProtonUp-Qt (Proton-GE) y Bottles"
+flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+for app in com.heroicgameslauncher.hgl net.davidotek.pupgui2 com.usebottles.bottles; do
+  flatpak install --system -y --noninteractive flathub "$app" || echo "AVISO: no se pudo instalar $app"
+done
+
+log "Sobrantes que consumen recursos"
+apt-get purge -y -q apport apport-symptoms whoopsie popularity-contest ubuntu-report \
+  kubuntu-notification-helper plasma-welcome 2>/dev/null || true
+# Suite PIM de KDE (Akonadi arranca una base de datos en segundo plano): fuera
+apt-get purge -y -q 'akonadi-*' kmail korganizer kaddressbook kontact 2>/dev/null || true
+systemctl mask apport.service whoopsie.service 2>/dev/null || true
+# Servicios que retrasan el arranque y no aportan nada en un PC de juegos
+systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
+systemctl mask systemd-networkd-wait-online.service 2>/dev/null || true
+systemctl disable ModemManager.service cups-browsed.service 2>/dev/null || true
+
+log "Archivos del sistema FyahOS"
+cp -a "$SRC/system/overlay/." /
+echo "$VERSION" > /etc/fyahos/version
+chmod 755 /usr/bin/fyah-run-exe
+update-mime-database /usr/share/mime >/dev/null 2>&1 || true
+update-desktop-database -q /usr/share/applications || true
+
+log "FyahOS Optimizer"
+DESTDIR="" bash "$SRC/optimizer/install.sh"
+systemctl enable fyahos-firstboot.service fyahos-cpu-profile.service
+systemctl enable power-profiles-daemon.service 2>/dev/null || true
+
+log "Identidad del sistema"
+sed -i -E \
+  -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"FyahOS $VERSION\"/" \
+  -e 's/^NAME=.*/NAME="FyahOS"/' \
+  -e '/^(LOGO|HOME_URL|SUPPORT_URL|BUG_REPORT_URL|VARIANT|VARIANT_ID)=/d' /usr/lib/os-release
+# ID=ubuntu se mantiene a propósito: así los PPA, ubuntu-drivers y los .deb de terceros siguen funcionando.
+cat >> /usr/lib/os-release <<EOF
+VARIANT="Gaming Edition"
+VARIANT_ID=gaming
+LOGO=fyahos
+EOF
+sed -i "s/^DISTRIB_DESCRIPTION=.*/DISTRIB_DESCRIPTION=\"FyahOS $VERSION\"/" /etc/lsb-release
+printf 'FyahOS %s \\n \\l\n\n' "$VERSION" > /etc/issue
+echo "FyahOS $VERSION" > /etc/issue.net
+
+log "Tema visual (estilo Windows 11), arranque e inicio de sesión"
+bash "$SRC/theme/install.sh"
+
+log "Limpieza"
+apt-get autoremove -y -q --purge
+apt-get clean
+rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /root/.cache
+find /var/log -type f -exec truncate -s0 {} +
+log "Personalización completada"

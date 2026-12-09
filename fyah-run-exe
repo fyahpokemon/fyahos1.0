@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# FyahOS — ejecuta programas de Windows (.exe, .msi, .bat, .lnk) con doble clic.
+# Usa un prefijo de Wine compartido con DXVK y VKD3D-Proton (DirectX 9-12 sobre Vulkan),
+# así los programas se integran en el menú inicio como cualquier aplicación nativa.
+set -uo pipefail
+
+export WINEPREFIX="${WINEPREFIX:-$HOME/.local/share/fyahos/windows}"
+export WINEDEBUG="${WINEDEBUG:--all}"
+export WINEESYNC=1 WINEFSYNC=1
+export DXVK_LOG_LEVEL=none VKD3D_DEBUG=none
+export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:-winemenubuilder.exe=b}"   # crea accesos en el menú inicio
+
+fail() { if command -v kdialog >/dev/null; then kdialog --title "FyahOS" --error "$1"; else echo "$1" >&2; fi; exit 1; }
+
+WINE="$(command -v wine || true)"
+[[ -x /opt/wine-staging/bin/wine ]] && WINE=/opt/wine-staging/bin/wine
+[[ -n "$WINE" ]] || fail "Wine no está instalado. Instálalo desde Discover o con: sudo apt install wine"
+
+setup_prefix() {
+  [[ -f "$WINEPREFIX/.fyahos-ready" ]] && return 0
+  mkdir -p "$WINEPREFIX"
+  local dlg=""
+  if command -v kdialog >/dev/null; then
+    dlg=$(kdialog --title "FyahOS" --progressbar "Preparando la capa de compatibilidad con Windows (solo la primera vez)…" 4)
+  fi
+  # shellcheck disable=SC2086  # $dlg contiene "servicio ruta" y debe separarse
+  step() { [[ -z "$dlg" ]] && return 0; qdbus6 $dlg Set "" value "$1" 2>/dev/null || qdbus $dlg Set "" value "$1" 2>/dev/null || true; }
+  step 0
+  WINEDLLOVERRIDES="mscoree,mshtml=" "$WINE" wineboot -u >/dev/null 2>&1
+  step 1
+  "$WINE" reg add 'HKCU\Control Panel\International' /v LocaleName /d es-ES /f >/dev/null 2>&1
+  "$WINE" reg add 'HKCU\Software\Wine\DllOverrides' /v winemenubuilder.exe /d builtin /f >/dev/null 2>&1
+  if command -v winetricks >/dev/null; then
+    # DXVK/VKD3D necesitan Vulkan; en gráficas antiguas se queda WineD3D (OpenGL)
+    [[ "${FYAHOS_NO_VULKAN:-0}" == 1 ]] || winetricks -q --unattended dxvk vkd3d >/dev/null 2>&1
+    step 2
+    winetricks -q --unattended corefonts vcrun2022 >/dev/null 2>&1 || true
+  fi
+  step 3
+  # Carpetas de usuario de Windows apuntando a las de Linux (Documentos, Descargas, Escritorio...)
+  local u="$WINEPREFIX/drive_c/users/$USER"
+  for pair in "Desktop:$(xdg-user-dir DESKTOP)" "Documents:$(xdg-user-dir DOCUMENTS)" \
+              "Downloads:$(xdg-user-dir DOWNLOAD)" "Music:$(xdg-user-dir MUSIC)" \
+              "Pictures:$(xdg-user-dir PICTURES)" "Videos:$(xdg-user-dir VIDEOS)"; do
+    local name="${pair%%:*}" target="${pair#*:}"
+    [[ -d "$target" ]] && { rm -rf "${u:?}/$name"; ln -sfn "$target" "$u/$name"; }
+  done
+  touch "$WINEPREFIX/.fyahos-ready"
+  step 4
+  # shellcheck disable=SC2086
+  [[ -n "$dlg" ]] && { qdbus6 $dlg close 2>/dev/null || qdbus $dlg close 2>/dev/null || true; }
+}
+
+[[ $# -ge 1 ]] || fail "Uso: fyah-run-exe programa.exe [argumentos]"
+file="$1"; shift
+[[ -e "$file" ]] || fail "No se encuentra el archivo: $file"
+
+setup_prefix
+cd "$(dirname "$file")" || true
+GM=(); command -v gamemoderun >/dev/null && GM=(gamemoderun)
+
+case "${file,,}" in
+  *.msi)       exec "${GM[@]}" "$WINE" msiexec /i "$file" "$@" ;;
+  *.bat|*.cmd) exec "$WINE" cmd /c "$file" "$@" ;;
+  *.lnk)       exec "${GM[@]}" "$WINE" start /unix "$file" "$@" ;;
+  *)           exec "${GM[@]}" "$WINE" "$file" "$@" ;;
+esac

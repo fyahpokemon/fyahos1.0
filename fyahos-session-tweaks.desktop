@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=FyahOS — ajustes de sesión
+Exec=fyah-session-tweaks
+NoDisplay=true
+X-KDE-autostart-phase=1

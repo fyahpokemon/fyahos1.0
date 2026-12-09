@@ -1,0 +1,20 @@
+# Paquetes opcionales: se intentan instalar, pero la construcción sigue si alguno no existe.
+lutris
+vkbasalt
+goverlay
+corectrl
+piper
+steam-devices
+gnome-disk-utility
+p7zip-full
+unrar
+vlc
+obs-studio
+gamemode:i386
+mangohud:i386
+fonts-wine
+plasma-discover-backend-flatpak
+qdbus-qt6
+language-pack-kde-es
+plasma-session-x11
+mesa-utils

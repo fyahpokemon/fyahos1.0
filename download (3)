@@ -1,0 +1,7 @@
+build/work/
+build/*.iso
+build/*.iso.sha256
+build/SHA256SUMS
+build/test-disk.qcow2
+__pycache__/
+build/_wsl-build.sh

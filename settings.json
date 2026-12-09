@@ -1,0 +1,4 @@
+{
+  "files.eol": "\n",
+  "files.exclude": { "build/work": true, "**/__pycache__": true }
+}
