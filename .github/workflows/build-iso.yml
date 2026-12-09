@@ -6,7 +6,14 @@ name: Construir ISO de FyahOS
 on:
   workflow_dispatch:
   push:
+    branches: [main]
+    paths-ignore: ["web/**", "README.md", "CLAUDE.md", "**.ps1"]
     tags: ["v*"]
+
+# Si llega un cambio nuevo, se cancela la construcción anterior y se empieza con el último
+concurrency:
+  group: iso-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   iso:
