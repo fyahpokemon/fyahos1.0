@@ -7,7 +7,6 @@ mangohud
 gamescope
 winetricks
 cabextract
-ttf-mscorefonts-installer
 flatpak
 
 # --- Gráficos: Vulkan y OpenGL de 64 y 32 bits

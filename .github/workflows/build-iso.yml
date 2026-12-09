@@ -57,7 +57,7 @@ jobs:
           f="$RUNNER_TEMP/build.log"
           [ -f "$f" ] || { echo "::error title=Sin registro::La construcción falló antes de empezar"; exit 0; }
           paso=$(grep -a '==>\|\[FyahOS\]' "$f" | tail -n 1 | sed 's/\x1b\[[0-9;]*m//g')
-          cola=$(tail -n 60 "$f" | sed 's/\x1b\[[0-9;]*m//g' | sed 's/%/%25/g' | sed -z 's/\n/%0A/g')
+          cola=$(sed 's/\x1b\[[0-9;]*m//g' "$f" | grep -av '^\(Get\|Hit\|Ign\|Fetched\|Selecting\|Preparing\|Unpacking\|Setting up\|Processing\)' | tail -n 30 | sed 's/\x1b\[[0-9;]*m//g' | sed 's/%/%25/g' | sed -z 's/\n/%0A/g')
           echo "::error title=Último paso::$paso"
           echo "::error title=Final del registro::$cola"
 

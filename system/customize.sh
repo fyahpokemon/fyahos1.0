@@ -11,6 +11,19 @@ log() { printf '\n\e[1;38;5;208m==> %s\e[0m\n' "$*"; }
 
 log "Repositorios base (main, universe, multiverse) y arquitectura i386 para juegos de 32 bits"
 dpkg --add-architecture i386
+# La imagen live trae el propio CD (file:/cdrom) como fuente de paquetes: fuera del CD no existe
+sed -i '/cdrom/d' /etc/apt/sources.list 2>/dev/null || true
+for f in /etc/apt/sources.list.d/*.sources; do
+  [[ -f "$f" ]] || continue
+  python3 - "$f" <<'PY'
+import sys
+p = sys.argv[1]
+st = [b for b in open(p).read().split("\n\n") if b.strip() and "cdrom" not in b]
+open(p, "w").write("\n\n".join(st) + "\n") if st else open(p, "w").write("")
+PY
+  [[ -s "$f" ]] || rm -f "$f"
+done
+rm -f /etc/apt/sources.list.d/*cdrom* 2>/dev/null || true
 if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
   sed -i -E 's/^Components:.*/Components: main restricted universe multiverse/' /etc/apt/sources.list.d/ubuntu.sources
 fi
@@ -25,24 +38,27 @@ fi
 apt-get purge -y -q snapd 'firefox*' 2>/dev/null || true
 rm -rf /var/cache/snapd /snap /var/snap /var/lib/snapd
 install -d -m755 /etc/apt/keyrings
-curl -fsSL https://packages.mozilla.org/apt/repo-signing-key.gpg -o /etc/apt/keyrings/packages.mozilla.org.asc
+curl -fsSL --retry 3 https://packages.mozilla.org/apt/repo-signing-key.gpg -o /etc/apt/keyrings/packages.mozilla.org.asc
 echo "deb [signed-by=/etc/apt/keyrings/packages.mozilla.org.asc] https://packages.mozilla.org/apt mozilla main" \
   > /etc/apt/sources.list.d/mozilla.list
 
 log "Repositorio XanMod (núcleos optimizados para baja latencia)"
-curl -fsSL https://dl.xanmod.org/archive.key | gpg --dearmor --yes -o /etc/apt/keyrings/xanmod-archive-keyring.gpg
-echo "deb [signed-by=/etc/apt/keyrings/xanmod-archive-keyring.gpg] http://deb.xanmod.org releases main" \
-  > /etc/apt/sources.list.d/xanmod-release.list
+if curl -fsSL --retry 3 https://dl.xanmod.org/archive.key | gpg --dearmor --yes -o /etc/apt/keyrings/xanmod-archive-keyring.gpg; then
+  echo "deb [signed-by=/etc/apt/keyrings/xanmod-archive-keyring.gpg] http://deb.xanmod.org releases main" \
+    > /etc/apt/sources.list.d/xanmod-release.list
+else
+  echo "AVISO: repositorio XanMod no disponible; el Optimizer usará el núcleo de Ubuntu"
+fi
 
 log "Repositorio WineHQ (Wine Staging, la versión más compatible con programas de Windows)"
 WINE_PKGS=(winehq-staging)
-curl -fsSL https://dl.winehq.org/wine-builds/winehq.key | gpg --dearmor --yes -o /etc/apt/keyrings/winehq-archive.key
-if curl -fsI "https://dl.winehq.org/wine-builds/ubuntu/dists/$CODENAME/winehq-$CODENAME.sources" >/dev/null; then
+curl -fsSL --retry 3 https://dl.winehq.org/wine-builds/winehq.key | gpg --dearmor --yes -o /etc/apt/keyrings/winehq-archive.key || true
+if [[ -s /etc/apt/keyrings/winehq-archive.key ]] && curl -fsI "https://dl.winehq.org/wine-builds/ubuntu/dists/$CODENAME/winehq-$CODENAME.sources" >/dev/null; then
   curl -fsSL "https://dl.winehq.org/wine-builds/ubuntu/dists/$CODENAME/winehq-$CODENAME.sources" \
     -o "/etc/apt/sources.list.d/winehq-$CODENAME.sources"
 else
   echo "WineHQ aún no publica paquetes para $CODENAME: se usa el Wine de Ubuntu."
-  WINE_PKGS=(wine wine64 wine32:i386)
+  WINE_PKGS=(wine)
 fi
 apt-get update -q
 
@@ -53,7 +69,12 @@ echo "steam steam/license note ''" | debconf-set-selections
 
 log "Paquetes de FyahOS"
 mapfile -t PKGS < <(tr -d '\r' < "$SRC/system/packages.list" | grep -vE '^\s*(#|$)')
-"${APT[@]}" install "${PKGS[@]}" "${WINE_PKGS[@]}" firefox firefox-l10n-es-es
+"${APT[@]}" install "${PKGS[@]}"
+# Wine: WineHQ Staging si está disponible; si no, el de Ubuntu
+"${APT[@]}" install --install-recommends "${WINE_PKGS[@]}" || "${APT[@]}" install --install-recommends wine \
+  || echo "AVISO: no se pudo instalar Wine"
+"${APT[@]}" install wine32:i386 2>/dev/null || true
+"${APT[@]}" install firefox firefox-l10n-es-es || echo "AVISO: no se pudo instalar Firefox"
 # opcionales: si alguno no existe en esta versión de Ubuntu, no se detiene la construcción
 while read -r p; do
   [[ -z "$p" || "$p" == \#* ]] && continue
@@ -61,7 +82,8 @@ while read -r p; do
 done < <(tr -d '\r' < "$SRC/system/packages-optional.list")
 
 log "Flatpak + Flathub: Heroic (Epic/GOG), ProtonUp-Qt (Proton-GE) y Bottles"
-flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
+  || echo "AVISO: no se pudo añadir Flathub"
 for app in com.heroicgameslauncher.hgl net.davidotek.pupgui2 com.usebottles.bottles; do
   flatpak install --system -y --noninteractive flathub "$app" || echo "AVISO: no se pudo instalar $app"
 done
