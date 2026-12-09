@@ -1,0 +1,60 @@
+name: Construir ISO de FyahOS
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - name: Liberar espacio en disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache \
+                      /usr/local/share/boost /usr/share/swift /usr/local/.ghcup "$AGENT_TOOLSDIRECTORY"
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          sudo swapoff -a && sudo rm -f /mnt/swapfile /swapfile || true
+          df -h / /mnt
+
+      - uses: actions/checkout@v4
+
+      - name: Localizar el proyecto
+        run: |
+          dir=$(dirname "$(find . -path ./.git -prune -o -name build-iso.sh -path '*/build/*' -print | head -n1)")
+          [ -n "$dir" ] && [ "$dir" != "." ] || { echo "No encuentro build/build-iso.sh en el repositorio"; exit 1; }
+          proj=$(cd "$dir/.." && pwd)
+          echo "PROJ=$proj" >> "$GITHUB_ENV"
+          echo "Proyecto en: $proj"; ls "$proj"
+
+      - name: Instalar herramientas
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q squashfs-tools xorriso wget rsync librsvg2-bin
+
+      - name: Elegir el disco con más espacio
+        run: |
+          root_free=$(df --output=avail -B1G / | tail -1)
+          mnt_free=$(df --output=avail -B1G /mnt 2>/dev/null | tail -1 || echo 0)
+          if [ "${mnt_free:-0}" -gt "$root_free" ]; then d=/mnt/fyahos; else d="$GITHUB_WORKSPACE/salida"; fi
+          sudo mkdir -p "$d" && echo "WORKDIR=$d" >> "$GITHUB_ENV"
+
+      - name: Construir FyahOS
+        run: |
+          cd "$PROJ"
+          sed -i 's/\r$//' build/build-iso.sh VERSION
+          sudo WORK="$WORKDIR/work" OUT="$WORKDIR/FyahOS-$(tr -d '\r\n' < VERSION)-amd64.iso" bash build/build-iso.sh
+          sudo rm -rf "$WORKDIR/work"
+          sudo chown -R "$USER" "$WORKDIR"
+          ls -lh "$WORKDIR"/FyahOS-*
+
+      - name: Subir la ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: FyahOS-iso
+          path: |
+            ${{ env.WORKDIR }}/FyahOS-*.iso
+            ${{ env.WORKDIR }}/FyahOS-*.iso.sha256
+          compression-level: 0
+          retention-days: 14
