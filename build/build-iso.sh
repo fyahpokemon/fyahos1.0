@@ -120,6 +120,7 @@ rm -f "$SQUASH"
 mksquashfs "$ROOTFS" "$SQUASH" -comp zstd -Xcompression-level 19 -b 1M -noappend \
   -e fyahos-src >/dev/null
 du -sx --block-size=1 "$ROOTFS" | cut -f1 > "$ISODIR/casper/filesystem.size"
+echo "Tamaño del sistema comprimido: $(du -h "$SQUASH" | cut -f1)"
 
 # --------------------------------------------------------------- 6. menú de arranque de la ISO
 c "Aplicando la marca FyahOS al arranque de la ISO"
@@ -127,6 +128,8 @@ echo "FyahOS $VERSION \"Gaming Edition\" - amd64 ($(date +%Y%m%d))" > "$ISODIR/.
 install -d "$ISODIR/boot/grub/themes"
 cp -r "$PROJECT/theme/grub/fyahos" "$ISODIR/boot/grub/themes/"
 cp "$ROOTFS/boot/grub/themes/fyahos/dejavu-18.pf2" "$ISODIR/boot/grub/themes/fyahos/" 2>/dev/null || true
+# El sistema descomprimido ya no hace falta: se libera el disco antes de escribir la ISO
+rm -rf "$ROOTFS"; df -h "$WORK" | tail -1
 GRUBCFG="$ISODIR/boot/grub/grub.cfg"
 if [[ -f "$GRUBCFG" ]]; then
   sed -i -E 's/Kubuntu|Ubuntu/FyahOS/g; s/(Try or Install|Probar o instalar) FyahOS/Probar o instalar FyahOS/' "$GRUBCFG"
@@ -163,9 +166,12 @@ c "Recalculando sumas de verificación"
 c "Generando $OUT"
 rm -f "$OUT"
 # "replay" reutiliza exactamente los registros de arranque BIOS/UEFI (y Secure Boot) de la ISO oficial
+# iso_9660_level=3 permite archivos de más de 4 GB (filesystem.squashfs con Steam, Wine y Flatpak)
+mkdir -p "$(dirname "$OUT")"
 xorriso -indev "$BASE_ISO" -outdev "$OUT" -volid "FYAHOS_${VERSION//./_}" \
-  -map "$ISODIR" / -boot_image any replay -compliance no_emul_toc -padding 0 >/dev/null 2>&1 \
-  || die "xorriso no pudo generar la ISO."
+  -compliance no_emul_toc:iso_9660_level=3 -map "$ISODIR" / -boot_image any replay -padding 0 \
+  2>&1 | grep -v -E '^xorriso : UPDATE :' | tail -n 25
+[[ ${PIPESTATUS[0]} -eq 0 && -s "$OUT" ]] || die "xorriso no pudo generar la ISO (ver mensajes de arriba)."
 (cd "$(dirname "$OUT")" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256")
 
 c "¡Listo! $(du -h "$OUT" | cut -f1)  ->  $OUT"
