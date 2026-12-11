@@ -25,11 +25,26 @@ jobs:
       - name: Instalar herramientas
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q squashfs-tools xorriso wget rsync librsvg2-bin
+          sudo apt-get install -y -q squashfs-tools xorriso wget rsync librsvg2-bin initramfs-tools-core qemu-system-x86
       - name: Reempaquetar la ISO base
         run: |
           set -o pipefail
           sudo FAST=1 WORK=/mnt/fyahos/work OUT=/mnt/fyahos/prueba.iso bash build/build-iso.sh 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Activar KVM (máquina virtual rápida)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm || true
+          ls -l /dev/kvm || true
+      - name: Probar que la ISO arranca (QEMU)
+        run: |
+          set +e
+          out=$(bash build/test-boot.sh /mnt/fyahos/prueba.iso 2>&1); st=$?
+          echo "$out"
+          if [ $st -ne 0 ]; then
+            msg=$(echo "$out" | tail -n 50 | sed 's/%/%25/g' | sed -z 's/\n/%0A/g')
+            echo "::error title=Prueba de arranque::$msg"
+          fi
+          exit $st
       - name: Mostrar el error
         if: failure()
         run: |
@@ -56,7 +71,7 @@ jobs:
       - name: Instalar herramientas
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q squashfs-tools xorriso wget rsync librsvg2-bin
+          sudo apt-get install -y -q squashfs-tools xorriso wget rsync librsvg2-bin initramfs-tools-core qemu-system-x86
 
       - name: Elegir el disco con más espacio
         run: |
@@ -74,6 +89,21 @@ jobs:
           sudo chown -R "$USER" "$WORKDIR"
           ls -lh "$WORKDIR"/FyahOS-*
 
+      - name: Activar KVM (máquina virtual rápida)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm || true
+          ls -l /dev/kvm || true
+      - name: Probar que la ISO arranca (QEMU)
+        run: |
+          set +e
+          out=$(bash build/test-boot.sh "$(ls "$WORKDIR"/FyahOS-*.iso)" 2>&1); st=$?
+          echo "$out"
+          if [ $st -ne 0 ]; then
+            msg=$(echo "$out" | tail -n 50 | sed 's/%/%25/g' | sed -z 's/\n/%0A/g')
+            echo "::error title=Prueba de arranque::$msg"
+          fi
+          exit $st
       - name: Mostrar el error
         if: failure()
         run: |

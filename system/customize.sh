@@ -28,7 +28,10 @@ if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
   sed -i -E 's/^Components:.*/Components: main restricted universe multiverse/' /etc/apt/sources.list.d/ubuntu.sources
 fi
 apt-get update -q
-"${APT[@]}" install ca-certificates curl gpg software-properties-common
+# Todo lo que trae la imagen pasa a "instalado a mano": así ninguna limpieza (autoremove) puede
+# llevarse por delante el escritorio ni casper, la pieza que arranca el sistema live del USB.
+apt-mark showauto | xargs -r apt-mark manual >/dev/null
+"${APT[@]}" install ca-certificates curl gpg software-properties-common casper
 
 log "Fuera snap: Firefox pasa a paquete .deb oficial de Mozilla"
 cp -a "$SRC/system/overlay/etc/apt/preferences.d/." /etc/apt/preferences.d/
@@ -129,8 +132,13 @@ echo "FyahOS $VERSION" > /etc/issue.net
 log "Tema visual (estilo Windows 11), arranque e inicio de sesión"
 bash "$SRC/theme/install.sh"
 
+log "Comprobando que el arranque live sigue intacto"
+for need in casper; do
+  dpkg -s "$need" >/dev/null 2>&1 || "${APT[@]}" install "$need"
+done
+[[ -f /usr/share/initramfs-tools/scripts/casper ]] || { echo "ERROR: falta casper; la ISO no arrancaría"; exit 1; }
+
 log "Limpieza"
-apt-get autoremove -y -q --purge
 apt-get clean
 rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /root/.cache
 find /var/log -type f -exec truncate -s0 {} +

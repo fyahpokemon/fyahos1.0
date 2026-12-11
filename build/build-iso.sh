@@ -5,7 +5,7 @@
 #  genera FyahOS-<versión>-amd64.iso arrancable en BIOS y UEFI (Secure Boot incluido).
 #
 #  Requisitos (Ubuntu/Debian x86_64 o WSL2 con Ubuntu, ~40 GB libres, internet):
-#     sudo apt install squashfs-tools xorriso wget rsync librsvg2-bin
+#     sudo apt install squashfs-tools xorriso wget rsync librsvg2-bin initramfs-tools-core
 #  Uso:
 #     sudo bash build/build-iso.sh                 # descarga la ISO base si hace falta
 #     sudo bash build/build-iso.sh ruta/base.iso   # usa una ISO de Kubuntu ya descargada
@@ -103,7 +103,8 @@ c "Personalizando FyahOS dentro del chroot"
 chroot "$ROOTFS" /bin/bash /fyahos-src/system/customize.sh
 
 c "Regenerando initramfs (con la animación de arranque de FyahOS)"
-chroot "$ROOTFS" update-initramfs -u -k all
+# CASPER_GENERATE_UUID: el initrd live lleva un identificador que debe coincidir con .disk/casper-uuid-*
+chroot "$ROOTFS" env CASPER_GENERATE_UUID=1 update-initramfs -u -k all
 
 # deshacer los cambios temporales del chroot
 rm -f "$ROOTFS/usr/sbin/policy-rc.d" "$ROOTFS/etc/resolv.conf.fyahos"
@@ -115,6 +116,19 @@ c "Copiando núcleo e initrd"
 KVER="$(ls -1 "$ROOTFS"/boot/vmlinuz-* | sed 's|.*/vmlinuz-||' | grep -v xanmod | sort -V | tail -n1)"
 cp "$ROOTFS/boot/vmlinuz-$KVER" "$ISODIR/casper/vmlinuz"
 cp "$ROOTFS/boot/initrd.img-$KVER" "$ISODIR/casper/initrd"
+# Sincronizar el identificador del initrd con el de la ISO (si no coinciden, casper no encuentra el USB)
+TMPI="$(mktemp -d)"
+command -v unmkinitramfs >/dev/null || die "Falta unmkinitramfs. Instala: sudo apt install initramfs-tools-core"
+unmkinitramfs "$ROOTFS/boot/initrd.img-$KVER" "$TMPI" >/dev/null 2>&1 || die "No se pudo leer el initrd generado."
+find "$TMPI" -path '*scripts/casper' | grep -q . || die "El initrd generado no contiene casper: la ISO no arrancaría."
+NEWUUID="$(cat "$TMPI"/main/conf/uuid.conf "$TMPI"/conf/uuid.conf 2>/dev/null | head -n1 || true)"
+rm -rf "$TMPI"
+if [[ -n "$NEWUUID" ]]; then
+  mkdir -p "$ISODIR/.disk"
+  ls "$ISODIR"/.disk/casper-uuid-* >/dev/null 2>&1 || touch "$ISODIR/.disk/casper-uuid-generic"
+  for f in "$ISODIR"/.disk/casper-uuid-*; do echo "$NEWUUID" > "$f"; done
+  echo "UUID del arranque live: $NEWUUID"
+fi
 
 # --------------------------------------------------------------- 5. squashfs
 c "Comprimiendo el sistema (zstd, puede tardar 10-30 min)"
