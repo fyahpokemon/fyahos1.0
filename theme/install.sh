@@ -120,5 +120,11 @@ s = re.sub(r"(?m)^(\s+)sidebarSelect:.*", r'\1sidebarSelect: "#E2521F"', s)
 open(p, "w").write(s)
 EOF
   sed -i -E 's/^branding:.*/branding: fyahos/' /etc/calamares/settings.conf 2>/dev/null || true
+  # FyahOS instalado ocupa ~25 GB (Steam, Wine, Flatpak): el instalador avisa si el disco es menor de 40 GB
+  W=/etc/calamares/modules/welcome.conf
+  if [[ -f "$W" ]]; then
+    sed -i -E 's/^(\s*requiredStorage:).*/\1 40.0/; s/^(\s*requiredRam:).*/\1 3.5/' "$W"
+    grep -q '^\s*requiredStorage:' "$W" || echo "requiredStorage: 40.0" >> "$W"
+  fi
 fi
 echo "Tema FyahOS instalado."

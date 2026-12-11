@@ -106,6 +106,22 @@ c "Regenerando initramfs (con la animación de arranque de FyahOS)"
 # CASPER_GENERATE_UUID: el initrd live lleva un identificador que debe coincidir con .disk/casper-uuid-*
 chroot "$ROOTFS" env CASPER_GENERATE_UUID=1 update-initramfs -u -k all
 
+c "Simulando el paso del instalador (initramfs del sistema instalado, sin casper)"
+# Calamares quita casper del sistema instalado y luego regenera el initramfs. Se reproduce aquí
+# (escribiendo en una carpeta aparte) para detectar el fallo antes de publicar la ISO.
+chroot "$ROOTFS" /bin/bash -c '
+  set -u; mkdir -p /tmp/fyah-casper-off /tmp/fyah-initrd-test
+  for f in /usr/share/initramfs-tools/hooks/casper* /usr/share/initramfs-tools/scripts/casper* \
+           /usr/share/initramfs-tools/conf-hooks.d/casper* /usr/share/initramfs-tools/scripts/*/casper*; do
+    [ -e "$f" ] && mkdir -p "/tmp/fyah-casper-off$(dirname "$f")" && mv "$f" "/tmp/fyah-casper-off$f"
+  done
+  update-initramfs -c -k all -b /tmp/fyah-initrd-test > /tmp/fyah-initrd-test.log 2>&1; st=$?
+  cp -a /tmp/fyah-casper-off/usr/. /usr/ 2>/dev/null; rm -rf /tmp/fyah-casper-off /tmp/fyah-initrd-test
+  exit $st' || { cat "$ROOTFS/tmp/fyah-initrd-test.log"; die "update-initramfs falla en el sistema instalado (ver arriba)"; }
+grep -iE "warn|error|fail" "$ROOTFS/tmp/fyah-initrd-test.log" | head -n 20 || true
+rm -f "$ROOTFS/tmp/fyah-initrd-test.log"
+echo "Simulación correcta: el instalador podrá generar el arranque"
+
 # deshacer los cambios temporales del chroot
 rm -f "$ROOTFS/usr/sbin/policy-rc.d" "$ROOTFS/etc/resolv.conf.fyahos"
 mv -f "$ROOTFS/etc/resolv.conf.orig" "$ROOTFS/etc/resolv.conf" 2>/dev/null || rm -f "$ROOTFS/etc/resolv.conf"

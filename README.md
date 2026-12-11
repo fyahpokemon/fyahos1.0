@@ -48,7 +48,7 @@ para gráficas antiguas y otro para **cargar en RAM**.
 | Procesador | 64 bits, 2 núcleos (Core 2 Duo / Athlon 64 X2 o posterior) | 4 núcleos o más |
 | RAM | 4 GB | 8-16 GB |
 | Gráfica | Cualquiera con aceleración 3D (OpenGL 2.1+) | Con Vulkan (GTX 600+, Radeon HD 7000+, Intel HD 500+) |
-| Disco | 30 GB (HDD válido) | SSD de 120 GB o más |
+| Disco | 40 GB (HDD válido) | SSD de 120 GB o más |
 
 ## Equipos antiguos
 
