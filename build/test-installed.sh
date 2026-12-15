@@ -35,9 +35,10 @@ fin; trap - EXIT
 say "Arrancando el sistema instalado (núcleo $KVER)"
 ACC=(); [[ -w /dev/kvm ]] && ACC=(-enable-kvm -cpu host)
 : > "$LOG"
-qemu-system-x86_64 "${ACC[@]}" -m 4096 -smp 2 -display none -monitor none -no-reboot \
-  -drive "file=$W/disk.img,format=raw,if=virtio" -nic user,model=virtio-net-pci -vga std \
+qemu-system-x86_64 "${ACC[@]}" -m 4096 -smp 2 -display none -no-reboot \
+  -drive "file=$W/disk.img,format=raw,if=virtio" -nic user,model=virtio-net-pci -vga "${VGA:-std}" \
   -kernel "$W/vmlinuz" -initrd "$W/initrd" \
+  -monitor "unix:$W/mon.sock,server,nowait" \
   -append "root=UUID=$UUID ro console=ttyS0,115200 systemd.show_status=1 systemd.journald.forward_to_console=1" -serial "file:$LOG" &
 PID=$!
 res=2; t0=$SECONDS
@@ -45,12 +46,20 @@ for _ in $(seq 1 90); do
   sleep 10
   if grep -qaE "Started .*(sddm|Simple Desktop Display Manager)" "$LOG" && grep -qaE "Reached target .*Graphical" "$LOG"; then
     sleep 45   # el greeter tarda unos segundos: se comprueba que no se cae
-    res=0; break
+    if grep -qaiE "Greeter stopped|Display server (failed|stopping)|Could not start Display server|HELPER_OTHER_ERROR|sddm-greeter.*(Segmentation|Aborted|core dumped)" "$LOG"; then res=3; else res=0; fi
+    break
   fi
   grep -qaE "Kernel panic|emergency mode|\(initramfs\)" "$LOG" && { res=1; break; }
   kill -0 $PID 2>/dev/null || break
 done
 sleep 20   # deja terminar los servicios del primer arranque para el informe
+# Captura de la pantalla de la máquina virtual (formato PPM, se comprime con gzip)
+python3 - "$W/mon.sock" "$W/screen.ppm" <<'PY'
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); time.sleep(0.5); s.recv(4096)
+s.sendall(f"screendump {sys.argv[2]}\n".encode()); time.sleep(3); s.close()
+PY
+[[ -s "$W/screen.ppm" ]] && gzip -f "$W/screen.ppm" && echo "Captura guardada: $W/screen.ppm.gz"
 kill $PID 2>/dev/null; wait $PID 2>/dev/null
 CLEAN() { sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' "$LOG" | tr -d '\r'; }
 echo "Tiempo hasta la pantalla de inicio: $((SECONDS - t0)) s"
@@ -60,6 +69,7 @@ echo "--- esperas largas ---"; CLEAN | grep -aE "A (start|stop) job is running|T
 case $res in
   0) echo "INSTALADO OK: llega a la pantalla de inicio de sesión"; rm -f "$W/disk.img"; exit 0 ;;
   1) echo "INSTALADO FALLA: error grave de arranque" ;;
+  3) echo "INSTALADO FALLA: la pantalla de inicio de sesión arranca pero se cae" ;;
   *) echo "INSTALADO FALLA: no llega a la pantalla de inicio de sesión en 15 minutos" ;;
 esac
 echo "--- últimas líneas de la consola ---"; CLEAN | grep -av '^\s*$' | tail -n 35

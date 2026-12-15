@@ -15,6 +15,9 @@ concurrency:
   group: iso-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write   # para publicar las capturas de pantalla de las pruebas en la rama "capturas"
+
 jobs:
   prueba-rapida:
     name: Prueba rápida (reempaquetar sin personalizar)
@@ -45,6 +48,30 @@ jobs:
             echo "::error title=Prueba de arranque::$msg"
           fi
           exit $st
+      - name: Referencia - instalar Kubuntu original y arrancarlo
+        continue-on-error: true
+        run: |
+          set +e
+          out=$(sudo bash build/test-installed.sh "$(ls build/kubuntu-*.iso | head -n1)" /mnt/fyahos/ref 2>&1); st=$?
+          echo "$out"
+          msg=$(echo "$out" | grep -v 'instalado.*m ' | tail -n 45 | sed 's/%/%25/g' | sed -z 's/\n/%0A/g')
+          echo "::notice title=Referencia Kubuntu instalado ($st)::$msg"
+          exit 0
+
+      - name: Publicar capturas de pantalla
+        if: always()
+        run: |
+          set +e
+          d=$(mktemp -d); cd "$d"
+          git init -q && git checkout -q -b capturas
+          git fetch -q --depth 1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" capturas && git checkout -q FETCH_HEAD -- . 2>/dev/null
+          for f in /mnt/fyahos/ref/screen.ppm.gz ; do
+            [ -f "$f" ] || continue
+            n=$(basename "$(dirname "$f")"); sudo cp "$f" "./$n-${{ github.run_id }}.ppm.gz"
+          done
+          ls *.gz >/dev/null 2>&1 || exit 0
+          git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm "capturas ${{ github.run_id }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:capturas
       - name: Mostrar el error
         if: failure()
         run: |
@@ -111,8 +138,23 @@ jobs:
           echo "$out"
           msg=$(echo "$out" | grep -v '^\[instalado\]' | tail -n 60 | sed 's/%/%25/g' | sed -z 's/\n/%0A/g')
           if [ $st -ne 0 ]; then echo "::error title=Sistema instalado::$msg"; else echo "::notice title=Sistema instalado (OK)::$msg"; fi
-          sudo rm -rf "$WORKDIR/inst"
+          sudo rm -f "$WORKDIR/inst/disk.img"
           exit $st
+
+      - name: Publicar capturas de pantalla
+        if: always()
+        run: |
+          set +e
+          d=$(mktemp -d); cd "$d"
+          git init -q && git checkout -q -b capturas
+          git fetch -q --depth 1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" capturas && git checkout -q FETCH_HEAD -- . 2>/dev/null
+          for f in "$WORKDIR"/inst/screen.ppm.gz; do
+            [ -f "$f" ] || continue
+            n=$(basename "$(dirname "$f")"); sudo cp "$f" "./$n-${{ github.run_id }}.ppm.gz"
+          done
+          ls *.gz >/dev/null 2>&1 || exit 0
+          git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm "capturas ${{ github.run_id }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:capturas
 
       - name: Mostrar el error
         if: failure()
