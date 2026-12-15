@@ -82,8 +82,26 @@ Usa la ISO de Kubuntu (con Calamares), no la de Ubuntu con el instalador nuevo."
   die "No se encontró casper/filesystem.squashfs en la ISO."
 fi
 
+
+run_install_sim() {
+  c "Simulando la instalación (Calamares) sobre una copia temporal"
+  bash "$PROJECT/build/simulate-install.sh" "$ROOTFS" "$WORK/sim" > "$WORK/sim.log" 2>&1; local st=$?
+  cat "$WORK/sim.log"
+  # publicar el resultado como anotación (visible en GitHub sin iniciar sesión)
+  if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+    local msg; msg=$(sed 's/\x1b\[[0-9;]*m//g' "$WORK/sim.log" | tail -c 60000 | sed 's/%/%25/g' | sed -z 's/\n/%0A/g')
+    echo "::notice title=Simulación del instalador ($([[ $st -eq 0 ]] && echo OK || echo FALLA))::$msg"
+  fi
+  return $st
+}
 if [[ "${FAST:-0}" == 1 ]]; then
   c "MODO PRUEBA RÁPIDA: se reempaqueta la ISO sin personalizar el sistema"
+  if [[ "${SIMULATE:-0}" == 1 ]]; then
+    c "Simulación del instalador sobre Kubuntu sin modificar (referencia)"
+    unsquashfs -f -d "$ROOTFS" "$SQUASH" >/dev/null
+    run_install_sim || true
+    rm -rf "$ROOTFS"
+  fi
 else
 c "Descomprimiendo el sistema de archivos (tarda unos minutos)"
 unsquashfs -f -d "$ROOTFS" "$SQUASH" >/dev/null
@@ -106,26 +124,13 @@ c "Regenerando initramfs (con la animación de arranque de FyahOS)"
 # CASPER_GENERATE_UUID: el initrd live lleva un identificador que debe coincidir con .disk/casper-uuid-*
 chroot "$ROOTFS" env CASPER_GENERATE_UUID=1 update-initramfs -u -k all
 
-c "Simulando el paso del instalador (initramfs del sistema instalado, sin casper)"
-# Calamares quita casper del sistema instalado y luego regenera el initramfs. Se reproduce aquí
-# (escribiendo en una carpeta aparte) para detectar el fallo antes de publicar la ISO.
-chroot "$ROOTFS" /bin/bash -c '
-  set -u; mkdir -p /tmp/fyah-casper-off /tmp/fyah-initrd-test
-  for f in /usr/share/initramfs-tools/hooks/casper* /usr/share/initramfs-tools/scripts/casper* \
-           /usr/share/initramfs-tools/conf-hooks.d/casper* /usr/share/initramfs-tools/scripts/*/casper*; do
-    [ -e "$f" ] && mkdir -p "/tmp/fyah-casper-off$(dirname "$f")" && mv "$f" "/tmp/fyah-casper-off$f"
-  done
-  update-initramfs -c -k all -b /tmp/fyah-initrd-test > /tmp/fyah-initrd-test.log 2>&1; st=$?
-  cp -a /tmp/fyah-casper-off/usr/. /usr/ 2>/dev/null; rm -rf /tmp/fyah-casper-off /tmp/fyah-initrd-test
-  exit $st' || { cat "$ROOTFS/tmp/fyah-initrd-test.log"; die "update-initramfs falla en el sistema instalado (ver arriba)"; }
-grep -iE "warn|error|fail" "$ROOTFS/tmp/fyah-initrd-test.log" | head -n 20 || true
-rm -f "$ROOTFS/tmp/fyah-initrd-test.log"
-echo "Simulación correcta: el instalador podrá generar el arranque"
 
 # deshacer los cambios temporales del chroot
 rm -f "$ROOTFS/usr/sbin/policy-rc.d" "$ROOTFS/etc/resolv.conf.fyahos"
 mv -f "$ROOTFS/etc/resolv.conf.orig" "$ROOTFS/etc/resolv.conf" 2>/dev/null || rm -f "$ROOTFS/etc/resolv.conf"
 cleanup
+
+run_install_sim || die "La instalación simulada falla: el instalador fallaría igual (ver arriba)."
 
 # --------------------------------------------------------------- 4. núcleo e initrd de la sesión live
 c "Copiando núcleo e initrd"

@@ -25,11 +25,11 @@ jobs:
       - name: Instalar herramientas
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q squashfs-tools xorriso wget rsync librsvg2-bin initramfs-tools-core qemu-system-x86
+          sudo apt-get install -y -q squashfs-tools xorriso wget rsync librsvg2-bin initramfs-tools-core qemu-system-x86 python3-yaml
       - name: Reempaquetar la ISO base
         run: |
           set -o pipefail
-          sudo FAST=1 WORK=/mnt/fyahos/work OUT=/mnt/fyahos/prueba.iso bash build/build-iso.sh 2>&1 | tee "$RUNNER_TEMP/build.log"
+          sudo FAST=1 SIMULATE=1 WORK=/mnt/fyahos/work OUT=/mnt/fyahos/prueba.iso bash build/build-iso.sh 2>&1 | tee "$RUNNER_TEMP/build.log"
       - name: Activar KVM (máquina virtual rápida)
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -71,7 +71,7 @@ jobs:
       - name: Instalar herramientas
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q squashfs-tools xorriso wget rsync librsvg2-bin initramfs-tools-core qemu-system-x86
+          sudo apt-get install -y -q squashfs-tools xorriso wget rsync librsvg2-bin initramfs-tools-core qemu-system-x86 python3-yaml
 
       - name: Elegir el disco con más espacio
         run: |
