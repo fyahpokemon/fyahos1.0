@@ -45,7 +45,7 @@ res=2; t0=$SECONDS
 for _ in $(seq 1 90); do
   sleep 10
   if grep -qaE "Started .*(sddm|Simple Desktop Display Manager)" "$LOG" && grep -qaE "Reached target .*Graphical" "$LOG"; then
-    sleep 45   # el greeter tarda unos segundos: se comprueba que no se cae
+    sleep 75   # el greeter tarda unos segundos: se comprueba que no se cae
     if grep -qaiE "Greeter stopped|Display server (failed|stopping)|Could not start Display server|HELPER_OTHER_ERROR|sddm-greeter.*(Segmentation|Aborted|core dumped)" "$LOG"; then res=3; else res=0; fi
     break
   fi
@@ -65,6 +65,7 @@ CLEAN() { sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' "$LOG" | tr -d '\r'; }
 echo "Tiempo hasta la pantalla de inicio: $((SECONDS - t0)) s"
 echo "--- servicios de FyahOS ---"; CLEAN | grep -aE "FyahOS" | head -n 10
 echo "--- pantalla de inicio (sddm/kwin) ---"; CLEAN | grep -aiE "sddm|kwin_wayland|greeter" | grep -aiE "error|fail|crash|abort|cannot|could not" | sort -u | head -n 15
+echo "--- servicio de cuentas (accounts-daemon) ---"; CLEAN | grep -aiE "accounts-daemon|accountsservice" | grep -av "Starting\|Started" | sort -u | head -n 15
 echo "--- esperas largas ---"; CLEAN | grep -aE "A (start|stop) job is running|Timed out|Dependency failed|Failed to start" | sort -u | head -n 12
 case $res in
   0) echo "INSTALADO OK: llega a la pantalla de inicio de sesión"; rm -f "$W/disk.img"; exit 0 ;;
