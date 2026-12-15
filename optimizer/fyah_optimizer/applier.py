@@ -84,8 +84,13 @@ def _run(cmd: list[str], log: list[str], check: bool = False) -> bool:
     return r.returncode == 0
 
 
-def apply(values: dict[str, str], launch_options: str = "", root: str = "/", dry_run: bool = False) -> list[str]:
-    """Aplica los ajustes. Con root distinto de "/" escribe en esa carpeta (para pruebas y la ISO)."""
+def apply(values: dict[str, str], launch_options: str = "", root: str = "/", dry_run: bool = False,
+          boot: bool = False) -> list[str]:
+    """Aplica los ajustes. Con root distinto de "/" escribe en esa carpeta (para pruebas y la ISO).
+
+    boot=True (servicio de primer arranque): solo escribe configuración y no instala paquetes ni
+    espera a otros servicios, para no retrasar nunca la pantalla de inicio de sesión.
+    """
     v = validate(values)
     log: list[str] = []
     R = lambda p: Path(root) / p.relative_to("/")  # noqa: E731
@@ -136,8 +141,8 @@ def apply(values: dict[str, str], launch_options: str = "", root: str = "/", dry
     # perfil de energía de la CPU (power-profiles-daemon)
     if "cpu_profile" in v:
         _write(R(PPD_DEFAULT), v["cpu_profile"] + "\n", log)
-        if live:
-            _run(["powerprofilesctl", "set", v["cpu_profile"]], log)
+        if live and not boot:  # en el arranque lo hace fyahos-cpu-profile.service
+            _run(["timeout", "10", "powerprofilesctl", "set", v["cpu_profile"]], log)
 
     # GameMode
     if "gamemode" in v:
@@ -184,11 +189,18 @@ def apply(values: dict[str, str], launch_options: str = "", root: str = "/", dry
         if v.get("gpu_driver") == "nvidia-propietario":
             params.append("nvidia-drm.modeset=1 nvidia-drm.fbdev=1")
         _write(R(GRUB_D), f'GRUB_CMDLINE_LINUX_DEFAULT="{" ".join(params)}"\n', log)
-        if live:
+        if live and not boot:
             restart_needed |= _run(["update-grub"], log)
 
-    # paquetes (solo en el sistema real con red)
-    if live:
+    # paquetes (solo en el sistema real con red y con el usuario delante)
+    if live and boot:
+        nb = ["--no-block"]
+        _run(["sysctl", "--system"], log)
+        _run(["udevadm", "trigger", "--subsystem-match=block"], log)
+        _run(["systemctl", *nb, "restart", "systemd-zram-setup@zram0.service"], log)
+        if v.get("gpu_driver", "sin-cambios") != "sin-cambios" or v.get("kernel", "generic") != "generic":
+            log.append("PENDIENTE: driver gráfico y núcleo se instalarán al pulsar «Aplicar ajustes» en FyahOS Optimizer.")
+    elif live:
         pkgs: list[str] = []
         if v.get("gpu_driver") == "nvidia-propietario":
             if not _run(["ubuntu-drivers", "install", "--gpgpu"], log):
@@ -206,7 +218,7 @@ def apply(values: dict[str, str], launch_options: str = "", root: str = "/", dry
         _run(["sysctl", "--system"], log)
         _run(["udevadm", "trigger", "--subsystem-match=block"], log)
         _run(["systemctl", "daemon-reload"], log)
-        _run(["systemctl", "restart", "systemd-zram-setup@zram0.service"], log)
+        _run(["systemctl", "--no-block", "restart", "systemd-zram-setup@zram0.service"], log)
 
     if restart_needed:
         log.append("REINICIO_NECESARIO")

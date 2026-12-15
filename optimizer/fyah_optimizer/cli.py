@@ -41,6 +41,7 @@ def helper(argv=None):
     p.add_argument("file", nargs="?")
     p.add_argument("--root", default="/")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--boot", action="store_true", help="primer arranque: sin instalar paquetes")
     a = p.parse_args(argv)
     if os.geteuid() != 0 and a.root == "/" and not a.dry_run:
         sys.exit("Este comando necesita permisos de administrador.")
@@ -54,7 +55,7 @@ def helper(argv=None):
                 req = json.load(f)
             values, launch = req["values"], req.get("launch_options", "")
             plan = build_plan(hw, req.get("profile", "equilibrado"))
-        log = apply(values, launch, root=a.root, dry_run=a.dry_run)
+        log = apply(values, launch, root=a.root, dry_run=a.dry_run, boot=a.boot)
         save_state(hw.to_dict(), plan.to_dict(), values, log, root=a.root)
     except (ApplyError, OSError, KeyError, ValueError) as e:
         print(f"ERROR: {e}", file=sys.stderr)

@@ -104,6 +104,16 @@ jobs:
             echo "::error title=Prueba de arranque::$msg"
           fi
           exit $st
+      - name: Instalar en un disco virtual y arrancar el sistema instalado
+        run: |
+          set +e
+          out=$(sudo bash build/test-installed.sh "$(ls "$WORKDIR"/FyahOS-*.iso)" "$WORKDIR/inst" 2>&1); st=$?
+          echo "$out"
+          msg=$(echo "$out" | grep -v '^\[instalado\]' | tail -n 60 | sed 's/%/%25/g' | sed -z 's/\n/%0A/g')
+          if [ $st -ne 0 ]; then echo "::error title=Sistema instalado::$msg"; else echo "::notice title=Sistema instalado (OK)::$msg"; fi
+          sudo rm -rf "$WORKDIR/inst"
+          exit $st
+
       - name: Mostrar el error
         if: failure()
         run: |
