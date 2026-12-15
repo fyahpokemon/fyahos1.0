@@ -16,11 +16,12 @@ CH() { chroot "$T" env PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/s
 
 KVER=$(ls "$T"/lib/modules | sort -V | tail -n1)
 fail=0; res=()
-step() { # nombre, comando...
+step() { # nombre, comando...   (SOFT=1: un fallo solo se anota, no hace fallar la simulación)
   local name="$1"; shift
   "$@" > "$OUTD/$name.log" 2>&1; local st=$?
-  res+=("$( [[ $st -eq 0 ]] && echo OK || echo "FALLA($st)" )  $name"); [[ $st -eq 0 ]] || fail=1
-  return $st
+  res+=("$( [[ $st -eq 0 ]] && echo OK || echo "FALLA($st)" )  $name${SOFT:+ (sin teclado real: no cuenta)}")
+  [[ $st -eq 0 || -n "${SOFT:-}" ]] || fail=1
+  return 0
 }
 
 # Disco de destino como lo deja Calamares
@@ -29,8 +30,8 @@ echo "UUID=0000-fyah / ext4 defaults 0 1" > "$T/etc/fstab"
 step kerncopy     bash -c "cp '$T/boot/vmlinuz-$KVER' '$T/boot/vmlinuz-$KVER.new' && mv '$T/boot/vmlinuz-$KVER.new' '$T/boot/vmlinuz-$KVER'"
 step initrd-vacio touch "$T/boot/initrd.img-$KVER"
 if [[ -x "$T/usr/libexec/fixconkeys-part1" ]]; then
-  step fixconkeys1 "$T/usr/libexec/fixconkeys-part1" "$T"
-  step fixconkeys2 CH timeout 600 /usr/libexec/fixconkeys-part2
+  SOFT=1 step fixconkeys1 "$T/usr/libexec/fixconkeys-part1" "$T"
+  SOFT=1 step fixconkeys2 CH timeout 600 /usr/libexec/fixconkeys-part2
 fi
 step initramfs    CH update-initramfs -k all -c -t
 REMOVE=$(CH dpkg-query -W -f='${Package}\n' 2>/dev/null | grep -xE 'live-.*|calamares.*|libcalamaresui.*|cifs-utils|kubuntu-installer-prompt|casper' | tr '\n' ' ')
