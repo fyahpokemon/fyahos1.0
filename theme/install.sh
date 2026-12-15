@@ -49,7 +49,9 @@ done
 
 echo "-> Pantalla de inicio de sesión (SDDM)"
 install -d /etc/sddm.conf.d
-cat > /etc/sddm.conf.d/10-fyahos.conf <<'EOF'
+rm -f /etc/sddm.conf.d/10-fyahos.conf
+# "zz-": SDDM lee los archivos en orden alfabético y el último manda (Kubuntu trae los suyos)
+cat > /etc/sddm.conf.d/zz-fyahos.conf <<'EOF'
 [Theme]
 Current=breeze
 CursorTheme=breeze_cursors
@@ -57,13 +59,14 @@ CursorTheme=breeze_cursors
 [General]
 Numlock=on
 EOF
-if [[ -d /usr/share/sddm/themes/breeze ]]; then
-  cat > /usr/share/sddm/themes/breeze/theme.conf.user <<'EOF'
+for th in /usr/share/sddm/themes/*/; do
+  [[ -f "$th/theme.conf" ]] || continue
+  cat > "$th/theme.conf.user" <<'EOF'
 [General]
 background=/usr/share/wallpapers/FyahOS-Bloqueo/contents/images/3840x2160.jpg
 type=image
 EOF
-fi
+done
 
 echo "-> Animación de arranque (Plymouth)"
 rm -rf /usr/share/plymouth/themes/fyahos
