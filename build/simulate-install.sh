@@ -1,65 +1,48 @@
 #!/usr/bin/env bash
-# FyahOS — simula la instalación de Calamares sobre una COPIA temporal (overlay) del sistema.
-# Reproduce lo que hace el instalador en el disco de destino: quitar los paquetes del modo live,
-# aplicar el tema de arranque y regenerar el initramfs. Muestra la configuración real de Calamares
-# y la salida completa de cada paso. Sale con error si alguno falla.
+# FyahOS — simula la instalación de Calamares sobre una COPIA temporal (overlay) del sistema,
+# en el mismo orden que el instalador de Kubuntu 26.04 (settings.conf → exec):
+#   kerncopy → initrd vacío (LP#1829805) → fixconkeys 1/2 → initramfs → packages (quitar live) → rmcdrom
+# Imprime un resumen corto (cabe en una anotación de GitHub). Sale con error si algún paso falla.
 # Uso (root): simulate-install.sh RUTA_ROOTFS CARPETA_TEMPORAL
 set -uo pipefail
-ROOTFS="$1"; SIM="$2"
-T="$SIM/target"
-say() { printf '\n\e[1;36m[simulación]\e[0m %s\n' "$*"; }
-
-mkdir -p "$SIM/upper" "$SIM/work" "$T"
+ROOTFS="$1"; SIM="$2"; T="$SIM/target"; OUTD="$SIM/out"
+mkdir -p "$SIM/upper" "$SIM/work" "$T" "$OUTD"
 mount -t overlay overlay -o "lowerdir=$ROOTFS,upperdir=$SIM/upper,workdir=$SIM/work" "$T" || { echo "No se pudo montar overlay"; exit 1; }
 mount --bind /dev "$T/dev"; mount --bind /dev/pts "$T/dev/pts"
 mount -t proc proc "$T/proc"; mount -t sysfs sys "$T/sys"; mount -t tmpfs tmpfs "$T/run"
-fin() { for m in run sys proc dev/pts dev ""; do umount -lf "$T/$m" 2>/dev/null; done; rm -rf "$SIM"; }
+fin() { for m in run sys proc dev/pts dev ""; do umount -lf "$T/$m" 2>/dev/null; done; }
 trap fin EXIT
+CH() { chroot "$T" env PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin LANG=C "$@"; }
 
-C="$T/etc/calamares"
-say "Secuencia de Calamares (settings.conf)"
-sed -n '/^sequence:/,/^[a-z]/p' "$C/settings.conf" 2>/dev/null | head -n 80
-for m in packages initramfs initramfscfg plymouthcfg shellprocess; do
-  for f in "$C"/modules/$m*.conf "$T"/usr/share/calamares/modules/$m*.conf; do
-    [[ -f "$f" ]] && { say "Configuración: ${f#$T}"; grep -vE '^\s*(#|$)' "$f" | head -n 40; }
-  done
-done
+KVER=$(ls "$T"/lib/modules | sort -V | tail -n1)
+fail=0; res=()
+step() { # nombre, comando...
+  local name="$1"; shift
+  "$@" > "$OUTD/$name.log" 2>&1; local st=$?
+  res+=("$( [[ $st -eq 0 ]] && echo OK || echo "FALLA($st)" )  $name"); [[ $st -eq 0 ]] || fail=1
+  return $st
+}
 
-st=0
-say "Paso 1: quitar los paquetes del modo live (módulo packages)"
-REMOVE=$(python3 - "$C" <<'PY'
-import glob, sys
-try:
-    import yaml
-except ImportError:
-    print(""); sys.exit()
-out = []
-for f in glob.glob(sys.argv[1] + "/modules/packages*.conf"):
-    d = yaml.safe_load(open(f)) or {}
-    for op in d.get("operations", []) or []:
-        for k in ("remove", "try_remove"):
-            for p in op.get(k, []) or []:
-                out.append(p if isinstance(p, str) else p.get("package", ""))
-print(" ".join(x for x in out if x))
-PY
-)
-echo "Paquetes a quitar: ${REMOVE:-(ninguno encontrado)}"
-if [[ -n "$REMOVE" ]]; then
-  INST=$(chroot "$T" dpkg-query -W -f='${Package}\n' 2>/dev/null | sort)
-  KEEP=$(for p in $REMOVE; do grep -qx "$p" <<<"$INST" && echo "$p"; done)
-  [[ -n "$KEEP" ]] && chroot "$T" env DEBIAN_FRONTEND=noninteractive apt-get purge -y -q $KEEP 2>&1 | tail -n 40
+# Disco de destino como lo deja Calamares
+echo "UUID=0000-fyah / ext4 defaults 0 1" > "$T/etc/fstab"
+
+step kerncopy     bash -c "cp '$T/boot/vmlinuz-$KVER' '$T/boot/vmlinuz-$KVER.new' && mv '$T/boot/vmlinuz-$KVER.new' '$T/boot/vmlinuz-$KVER'"
+step initrd-vacio touch "$T/boot/initrd.img-$KVER"
+if [[ -x "$T/usr/libexec/fixconkeys-part1" ]]; then
+  step fixconkeys1 "$T/usr/libexec/fixconkeys-part1" "$T"
+  step fixconkeys2 CH timeout 600 /usr/libexec/fixconkeys-part2
 fi
+step initramfs    CH update-initramfs -k all -c -t
+REMOVE=$(CH dpkg-query -W -f='${Package}\n' 2>/dev/null | grep -xE 'live-.*|calamares.*|libcalamaresui.*|cifs-utils|kubuntu-installer-prompt|casper' | tr '\n' ' ')
+step packages     CH env DEBIAN_FRONTEND=noninteractive apt-get purge -y -q $REMOVE
+step rmcdrom      rm "$T/etc/apt/sources.list.d/cdrom.sources"
 
-say "Paso 2: tema de arranque (módulo plymouthcfg)"
-TH=$(grep -E '^\s*plymouth_theme:' "$C"/modules/plymouthcfg.conf 2>/dev/null | awk '{print $2}' | tr -d '"')
-echo "Tema configurado en Calamares: ${TH:-(ninguno)}"
-[[ -n "$TH" ]] && chroot "$T" plymouth-set-default-theme "$TH" 2>&1 | tail -n 10
-
-say "Paso 3: regenerar initramfs como el instalador (update-initramfs -k all -c -t)"
-chroot "$T" update-initramfs -k all -c -t 2>&1 | tail -n 60
-rc=${PIPESTATUS[0]}
-echo "Código de salida de update-initramfs: $rc"
-[[ $rc -eq 0 ]] || st=1
-
-say "Resultado: $([[ $st -eq 0 ]] && echo 'la instalación simulada ha ido bien' || echo 'FALLA')"
-exit $st
+echo "Núcleo: $KVER"
+printf '%s\n' "${res[@]}"
+for f in initramfs fixconkeys2 packages; do
+  [[ -f "$OUTD/$f.log" ]] || continue
+  echo "--- $f (final) ---"
+  grep -avE '^(Reading|Building|Selecting|Preparing|Unpacking|Setting up|Processing|\(Reading)' "$OUTD/$f.log" | tail -n 18
+done
+rm -rf "$OUTD"
+exit $fail

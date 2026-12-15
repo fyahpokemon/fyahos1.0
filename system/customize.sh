@@ -24,6 +24,14 @@ PY
   [[ -s "$f" ]] || rm -f "$f"
 done
 rm -f /etc/apt/sources.list.d/*cdrom* 2>/dev/null || true
+# El instalador (shellprocess@rmcdrom) borra este archivo y falla si no existe: se deja desactivado
+cat > /etc/apt/sources.list.d/cdrom.sources <<'EOF2'
+Types: deb
+URIs: file:/cdrom
+Suites: resolute
+Components: main restricted
+Enabled: no
+EOF2
 if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
   sed -i -E 's/^Components:.*/Components: main restricted universe multiverse/' /etc/apt/sources.list.d/ubuntu.sources
 fi
@@ -131,6 +139,27 @@ echo "FyahOS $VERSION" > /etc/issue.net
 
 log "Tema visual (estilo Windows 11), arranque e inicio de sesión"
 bash "$SRC/theme/install.sh"
+
+log "Envoltorio de update-initramfs para el instalador"
+# Calamares solo muestra la salida normal: este envoltorio añade los errores al mensaje, los guarda
+# en /var/log/fyahos-initramfs.log y, si falla, reintenta solo con el núcleo en uso.
+install -d /usr/local/sbin
+cat > /usr/local/sbin/update-initramfs <<'EOF2'
+#!/bin/bash
+# FyahOS: muestra también los errores (Calamares solo enseña la salida normal) y los guarda en un registro
+LOG=/var/log/fyahos-initramfs.log
+echo "== $(date) update-initramfs $*" >> "$LOG" 2>/dev/null
+/usr/sbin/update-initramfs "$@" 2>&1 | tee -a "$LOG"
+st=${PIPESTATUS[0]}
+if [[ $st -ne 0 && " $* " == *" -k all "* ]]; then
+  echo "FyahOS: reintentando solo con el núcleo $(uname -r) (verbose)" | tee -a "$LOG"
+  args=("$@"); for i in "${!args[@]}"; do [[ ${args[$i]} == all && ${args[$((i-1))]} == -k ]] && args[$i]="$(uname -r)"; done
+  /usr/sbin/update-initramfs -v "${args[@]}" 2>&1 | tee -a "$LOG" | grep -E '^(E|W):|failed|error|Error|No space'
+  st=${PIPESTATUS[0]}
+fi
+exit $st
+EOF2
+chmod 755 /usr/local/sbin/update-initramfs
 
 log "Comprobando que el arranque live sigue intacto"
 for need in casper; do
