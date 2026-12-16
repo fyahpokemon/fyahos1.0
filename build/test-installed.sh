@@ -27,6 +27,17 @@ REMOVE=$(CH dpkg-query -W -f='${Package}\n' | grep -xE 'live-.*|calamares.*|libc
 CH env DEBIAN_FRONTEND=noninteractive apt-get purge -y -q $REMOVE >/dev/null 2>&1
 CH useradd -m -s /bin/bash -G sudo prueba 2>/dev/null; echo "prueba:prueba" | CH chpasswd
 CH systemd-machine-id-setup >/dev/null 2>&1 || true
+cat > "$M/etc/systemd/system/fyah-test-x11.service" <<'UNIT'
+[Unit]
+Description=Prueba FyahOS: carpeta X11
+After=systemd-tmpfiles-setup.service
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'echo "FYAH-X11 $(stat -c "%%A %%U" /tmp/.X11-unix 2>&1)" > /dev/ttyS0'
+[Install]
+WantedBy=multi-user.target
+UNIT
+CH systemctl enable fyah-test-x11.service >/dev/null 2>&1
 CH update-initramfs -k all -c -t >/dev/null 2>&1 || { echo "update-initramfs falla en el sistema instalado"; exit 1; }
 KVER=$(ls "$M/lib/modules" | sort -V | tail -n1)
 cp "$M/boot/vmlinuz-$KVER" "$W/vmlinuz"; cp "$M/boot/initrd.img-$KVER" "$W/initrd"
@@ -66,9 +77,14 @@ echo "Tiempo hasta la pantalla de inicio: $((SECONDS - t0)) s"
 echo "--- servicios de FyahOS ---"; CLEAN | grep -aE "FyahOS" | head -n 10
 echo "--- pantalla de inicio (sddm/kwin) ---"; CLEAN | grep -aiE "sddm|kwin_wayland|greeter" | grep -aiE "error|fail|crash|abort|cannot|could not" | sort -u | head -n 15
 echo "--- servicio de cuentas (accounts-daemon) ---"; CLEAN | grep -aiE "accounts-daemon|accountsservice" | grep -av "Starting\|Started" | sort -u | head -n 15
+echo "--- carpeta de Xwayland (/tmp/.X11-unix) ---"; CLEAN | grep -a "FYAH-X11" | head -n 2
 echo "--- esperas largas ---"; CLEAN | grep -aE "A (start|stop) job is running|Timed out|Dependency failed|Failed to start" | sort -u | head -n 12
 case $res in
-  0) echo "INSTALADO OK: llega a la pantalla de inicio de sesión"; rm -f "$W/disk.img"; exit 0 ;;
+  0) if ! CLEAN | grep -qa "FYAH-X11 drwxrwxrwt root"; then
+       echo "INSTALADO FALLA: /tmp/.X11-unix no existe o tiene permisos incorrectos (Steam y Wine no abrirían)"
+       rm -f "$W/disk.img"; exit 1
+     fi
+     echo "INSTALADO OK: llega a la pantalla de inicio de sesión"; rm -f "$W/disk.img"; exit 0 ;;
   1) echo "INSTALADO FALLA: error grave de arranque" ;;
   3) echo "INSTALADO FALLA: la pantalla de inicio de sesión arranca pero se cae" ;;
   *) echo "INSTALADO FALLA: no llega a la pantalla de inicio de sesión en 15 minutos" ;;

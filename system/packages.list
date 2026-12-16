@@ -6,6 +6,7 @@ gamemode
 mangohud
 gamescope
 xwayland
+x11-common
 winetricks
 cabextract
 flatpak
