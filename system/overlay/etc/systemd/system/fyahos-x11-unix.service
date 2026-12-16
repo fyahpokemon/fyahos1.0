@@ -1,0 +1,13 @@
+[Unit]
+Description=FyahOS — carpeta de sockets X11 para Xwayland (Steam, Wine)
+DefaultDependencies=no
+After=local-fs.target tmp.mount systemd-tmpfiles-setup.service
+Before=display-manager.service systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'mkdir -p /tmp/.X11-unix && chown root:root /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix'
+
+[Install]
+WantedBy=multi-user.target

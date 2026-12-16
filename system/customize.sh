@@ -120,6 +120,7 @@ update-desktop-database -q /usr/share/applications || true
 log "FyahOS Optimizer"
 DESTDIR="" bash "$SRC/optimizer/install.sh"
 systemctl enable fyahos-firstboot.service fyahos-cpu-profile.service
+systemctl enable fyahos-x11-unix.service
 systemctl enable power-profiles-daemon.service 2>/dev/null || true
 
 log "Identidad del sistema"

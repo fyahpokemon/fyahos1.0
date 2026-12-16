@@ -33,7 +33,8 @@ Description=Prueba FyahOS: carpeta X11
 After=systemd-tmpfiles-setup.service
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'echo "FYAH-X11 $(stat -c "%%A %%U" /tmp/.X11-unix 2>&1)" > /dev/ttyS0'
+After=fyahos-x11-unix.service
+ExecStart=/bin/sh -c 'echo "FYAH-X11 $(stat -c "%%A %%U" /tmp/.X11-unix 2>&1)" > /dev/ttyS0; echo "FYAH-X11-DBG tmp=$(findmnt -no FSTYPE /tmp) reglas=$(ls /usr/lib/tmpfiles.d /etc/tmpfiles.d | grep -ci x11) cat=$(systemd-tmpfiles --cat-config 2>/dev/null | grep -c X11-unix)" > /dev/ttyS0'
 [Install]
 WantedBy=multi-user.target
 UNIT
@@ -77,7 +78,7 @@ echo "Tiempo hasta la pantalla de inicio: $((SECONDS - t0)) s"
 echo "--- servicios de FyahOS ---"; CLEAN | grep -aE "FyahOS" | head -n 10
 echo "--- pantalla de inicio (sddm/kwin) ---"; CLEAN | grep -aiE "sddm|kwin_wayland|greeter" | grep -aiE "error|fail|crash|abort|cannot|could not" | sort -u | head -n 15
 echo "--- servicio de cuentas (accounts-daemon) ---"; CLEAN | grep -aiE "accounts-daemon|accountsservice" | grep -av "Starting\|Started" | sort -u | head -n 15
-echo "--- carpeta de Xwayland (/tmp/.X11-unix) ---"; CLEAN | grep -a "FYAH-X11" | head -n 2
+echo "--- carpeta de Xwayland (/tmp/.X11-unix) ---"; CLEAN | grep -a "FYAH-X11" | grep -v Description | head -n 4
 echo "--- esperas largas ---"; CLEAN | grep -aE "A (start|stop) job is running|Timed out|Dependency failed|Failed to start" | sort -u | head -n 12
 case $res in
   0) if ! CLEAN | grep -qa "FYAH-X11 drwxrwxrwt root"; then
