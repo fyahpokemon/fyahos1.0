@@ -24,6 +24,7 @@ ubuntu-drivers-common
 systemd-zram-generator
 power-profiles-daemon
 pciutils
+file
 libnotify-bin
 
 # --- FyahOS Optimizer (Qt 6)

@@ -92,6 +92,28 @@ while read -r p; do
   "${APT[@]}" install "$p" || echo "AVISO: no se pudo instalar $p"
 done < <(tr -d '\r' < "$SRC/system/packages-optional.list")
 
+log "MangoHud de 32 bits (Ubuntu 26.04 ya no lo publica): versión oficial con 64 y 32 bits"
+if ! dpkg -s mangohud:i386 >/dev/null 2>&1; then
+  MH_URL=$(curl -fsSL --retry 3 https://api.github.com/repos/flightlessmango/MangoHud/releases/latest \
+           | grep -o 'https://[^"]*/MangoHud-[^"]*\.tar\.gz' | head -n1 || true)
+  if [[ -n "$MH_URL" ]] && curl -fsSL --retry 3 "$MH_URL" -o /tmp/mangohud.tar.gz; then
+    rm -rf /tmp/mh && mkdir -p /tmp/mh && tar -xzf /tmp/mangohud.tar.gz -C /tmp/mh
+    PKG=$(find /tmp/mh -name 'MangoHud-package.tar' | head -n1)
+    if [[ -n "$PKG" ]] && tar -tf "$PKG" | grep -q 'lib32\|i386\|/x86/'; then
+      apt-get purge -y -q mangohud >/dev/null 2>&1 || true
+      tar -xf "$PKG" -C /
+      ldconfig
+      echo "MangoHud oficial instalado: $(basename "$MH_URL")"
+    else
+      echo "AVISO: el paquete oficial de MangoHud no trae 32 bits; se mantiene el de Ubuntu"
+    fi
+    rm -rf /tmp/mh /tmp/mangohud.tar.gz
+  else
+    echo "AVISO: no se pudo descargar MangoHud oficial"
+  fi
+fi
+command -v mangohud >/dev/null || "${APT[@]}" install mangohud
+
 log "Flatpak + Flathub: Discord, Heroic (Epic/GOG), ProtonUp-Qt (Proton-GE) y Bottles"
 flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
   || echo "AVISO: no se pudo añadir Flathub"

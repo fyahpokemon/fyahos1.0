@@ -123,7 +123,11 @@ chroot "$ROOTFS" /bin/bash /fyahos-src/system/customize.sh
 APPS="$(chroot "$ROOTFS" flatpak list --system --app --columns=application 2>/dev/null | tr '\n' ' ')"
 echo "Aplicaciones Flatpak: $APPS"
 [[ -n "${GITHUB_ACTIONS:-}" ]] && echo "::notice title=Aplicaciones Flatpak incluidas::$APPS"
-for pkg in mangohud:i386 gamemode:i386 mesa-vulkan-drivers:i386; do
+MH32=$(chroot "$ROOTFS" sh -c "find /usr/lib* -path '*mangohud*' -name 'libMangoHud*.so' 2>/dev/null | xargs -r file -L 2>/dev/null | grep -c '32-bit'" || true)
+echo "MangoHud 32 bits: ${MH32:-0} bibliotecas"
+[[ "${MH32:-0}" -gt 0 ]] && echo "::notice title=MangoHud 32 bits::instalado (${MH32} bibliotecas)" \
+  || echo "::warning title=MangoHud 32 bits::no instalado: el panel de FPS no funcionará en juegos de 32 bits"
+for pkg in gamemode:i386 mesa-vulkan-drivers:i386; do
   chroot "$ROOTFS" dpkg -s "$pkg" >/dev/null 2>&1 || echo "::warning title=Falta un paquete de 32 bits::$pkg (juegos de 32 bits sin panel de FPS o sin GameMode)"
 done
 for need in com.discordapp.Discord com.heroicgameslauncher.hgl; do
