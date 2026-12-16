@@ -127,6 +127,7 @@ echo "Aplicaciones Flatpak: $APPS"
 MH32=$(chroot "$ROOTFS" sh -c "find /usr/lib* -path '*mangohud*' -name 'libMangoHud*.so' 2>/dev/null | xargs -r file -L 2>/dev/null | grep -c '32-bit'" || true)
 echo "MangoHud 32 bits: ${MH32:-0} bibliotecas"
 MHLOGTXT=$( (tail -n 25 "$ROOTFS/usr/share/fyahos/mangohud32.log" 2>/dev/null || echo "sin informe") | sed 's/%/%25/g' | sed -z 's/\n/%0A/g' || true)
+grep -q "precarga del lanzador mangohud: correcta" "$ROOTFS/usr/share/fyahos/mangohud32.log" 2>/dev/null || MH32=0
 [[ "${MH32:-0}" -gt 0 ]] && echo "::notice title=MangoHud 32 bits: instalado (${MH32})::$MHLOGTXT" \
   || { echo "::error title=MangoHud 32 bits: NO instalado::$MHLOGTXT"; die "MangoHud de 32 bits no se instaló (necesario para el panel de FPS en juegos de 32 bits)."; }
 for pkg in gamemode:i386 mesa-vulkan-drivers:i386; do

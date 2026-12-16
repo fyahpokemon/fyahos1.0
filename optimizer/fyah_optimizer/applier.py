@@ -108,7 +108,9 @@ def apply(values: dict[str, str], launch_options: str = "", root: str = "/", dry
     else:
         sysctl += ["vm.swappiness = 10"]
     sysctl += ["vm.dirty_background_bytes = 134217728", "vm.dirty_bytes = 536870912",
-               "kernel.sched_autogroup_enabled = 1", "kernel.nmi_watchdog = 0"]
+               "kernel.sched_autogroup_enabled = 1", "kernel.nmi_watchdog = 0",
+               # sin compactación proactiva de memoria ni esperas por bloqueos de página: evita micro-tirones
+               "vm.compaction_proactiveness = 0", "vm.page_lock_unfairness = 1"]
     if v.get("split_lock") == "off":
         sysctl.append("kernel.split_lock_mitigate = 0")
     if v.get("network", "bbr") == "bbr":
