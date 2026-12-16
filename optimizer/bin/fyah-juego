@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# FyahOS — lanzador de juegos con los ajustes del Optimizer.
+# En Steam: clic derecho en el juego → Propiedades → Opciones de lanzamiento:   fyah-juego %command%
+# En Heroic/Lutris: úsalo como "envoltorio" (wrapper) del juego.
+#
+# Hace, según tu equipo (perfil guardado por FyahOS Optimizer en /etc/fyahos/game-profile):
+#   · Renderiza el juego a menos resolución y lo reescala a pantalla completa con AMD FSR (gamescope).
+#   · Limita los FPS para que el juego vaya estable (MangoHud).
+#   · Activa NTSYNC (sincronización de Windows en el núcleo: mucho menos uso de CPU en Wine/Proton).
+#   · Activa GameMode (CPU a tope, prioridad alta) y ajustes que evitan tirones y chasquidos de audio.
+#
+# Para cambiarlo en un juego concreto, antepón variables en las opciones de lanzamiento, p. ej.:
+#   FYAH_ESCALA=50 FYAH_FPS=30 fyah-juego %command%      (50 % de resolución, 30 FPS)
+#   FYAH_ESCALA=100 fyah-juego %command%                 (resolución nativa, sin reescalado)
+set -u
+[[ $# -ge 1 ]] || { echo "Uso: fyah-juego COMANDO_DEL_JUEGO..."; exit 1; }
+
+# Valores por defecto (por si el Optimizer aún no se ha ejecutado)
+escala=100; fps=0; ancho=1920; alto=1080; hz=60; dx=vulkan; nitidez=2
+[[ -r /etc/fyahos/game-profile ]] && . /etc/fyahos/game-profile
+escala="${FYAH_ESCALA:-$escala}"; fps="${FYAH_FPS:-$fps}"
+
+# --- Ajustes generales
+export MANGOHUD=1
+[[ "$fps" != 0 ]] && export MANGOHUD_CONFIG="fps_limit=$fps,no_display"
+export mesa_glthread=true __GL_THREADED_OPTIMIZATIONS=1      # OpenGL en varios hilos
+export PULSE_LATENCY_MSEC=60                                 # sin chasquidos de audio con CPU cargada
+export DXVK_STATE_CACHE=1 PROTON_ENABLE_NVAPI=1
+[[ -e /dev/ntsync ]] && export PROTON_USE_NTSYNC=1 WINENTSYNC=1
+[[ "$dx" == opengl ]] && export PROTON_USE_WINED3D=1         # gráficas sin Vulkan
+
+PRE=()
+command -v gamemoderun >/dev/null && PRE+=(gamemoderun)
+
+# --- Resolución reducida + FSR con gamescope
+if [[ "$escala" -lt 100 ]] && command -v gamescope >/dev/null && [[ -z "${GAMESCOPE_WAYLAND_DISPLAY:-}" ]]; then
+  rw=$(( ancho * escala / 100 / 2 * 2 )); rh=$(( alto * escala / 100 / 2 * 2 ))
+  GS=(gamescope -w "$rw" -h "$rh" -W "$ancho" -H "$alto" -F fsr --fsr-sharpness "$nitidez" -f)
+  [[ "$fps" != 0 ]] && GS+=(-r "$fps")
+  echo "FyahOS: $rw x $rh → $ancho x $alto con FSR, ${fps/#0/sin límite} FPS" >&2
+  exec "${PRE[@]}" "${GS[@]}" -- "$@"
+fi
+echo "FyahOS: resolución nativa, ${fps/#0/sin límite} FPS" >&2
+exec "${PRE[@]}" "$@"

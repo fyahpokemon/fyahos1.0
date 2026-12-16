@@ -1,0 +1,2 @@
+# FyahOS: Wine/Proton necesitan poder abrir /dev/ntsync
+KERNEL=="ntsync", MODE="0666"

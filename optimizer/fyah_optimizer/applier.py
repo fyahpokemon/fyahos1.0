@@ -33,6 +33,7 @@ ALLOWED = {
     "upscaling": r"on|off",
     "network": r"bbr|cubic",
     "mitigations": r"on|off",
+    "render_scale": r"100|85|77|67|58|50",
 }
 
 SYSCTL = Path("/etc/sysctl.d/90-fyahos.conf")
@@ -44,7 +45,9 @@ GAMEMODE = Path("/etc/gamemode.ini")
 GRUB_D = Path("/etc/default/grub.d/90-fyahos.cfg")
 PPD_DEFAULT = Path("/etc/fyahos/cpu-profile")
 LAUNCH = Path("/etc/fyahos/launch-options")
-DESKTOP = Path("/etc/fyahos/desktop-profile")   # lo lee fyah-session-tweaks al iniciar sesión
+DESKTOP = Path("/etc/fyahos/desktop-profile")
+GAMEPROF = Path("/etc/fyahos/game-profile")     # lo lee el lanzador fyah-juego
+NTSYNC = Path("/etc/modules-load.d/fyahos-ntsync.conf")   # lo lee fyah-session-tweaks al iniciar sesión
 
 
 class ApplyError(Exception):
@@ -85,7 +88,7 @@ def _run(cmd: list[str], log: list[str], check: bool = False) -> bool:
 
 
 def apply(values: dict[str, str], launch_options: str = "", root: str = "/", dry_run: bool = False,
-          boot: bool = False) -> list[str]:
+          boot: bool = False, display: tuple[int, int, int] = (1920, 1080, 60)) -> list[str]:
     """Aplica los ajustes. Con root distinto de "/" escribe en esa carpeta (para pruebas y la ISO).
 
     boot=True (servicio de primer arranque): solo escribe configuración y no instala paquetes ni
@@ -175,6 +178,15 @@ def apply(values: dict[str, str], launch_options: str = "", root: str = "/", dry
 
     if "desktop_effects" in v or "indexer" in v:
         _write(R(DESKTOP), f"effects={v.get('desktop_effects', 'full')}\nindexer={v.get('indexer', 'off')}\n", log)
+
+    # perfil del lanzador fyah-juego
+    w, h, hz = (int(x) for x in display)
+    _write(R(GAMEPROF), "# Generado por FyahOS Optimizer (lo usa fyah-juego)\n"
+           f"escala={v.get('render_scale', '100')}\nfps={v.get('fps_limit', '0')}\n"
+           f"ancho={w}\nalto={h}\nhz={hz}\ndx={v.get('dx_backend', 'vulkan')}\nnitidez=2\n", log)
+    _write(R(NTSYNC), "# NTSYNC: sincronización de Windows en el núcleo (Wine/Proton más rápidos)\nntsync\n", log)
+    if live:
+        _run(["modprobe", "ntsync"], log)
 
     if launch_options:
         _write(R(LAUNCH), launch_options + "\n", log)

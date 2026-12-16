@@ -17,6 +17,7 @@ PROFILES = {
     "ligero": "Ligero — para equipos antiguos: escritorio sin efectos y mínimo consumo",
 }
 TIER_NAMES = {1: "Básico", 2: "Medio", 3: "Alto", 4: "Entusiasta"}
+SCALES = [100, 85, 77, 67, 58, 50]
 SHIFT = {"rendimiento": -1, "equilibrado": 0, "calidad": 1, "ligero": -1}
 
 
@@ -119,19 +120,21 @@ def build_plan(hw: Hardware, profile: str = "equilibrado") -> Plan:
         render_h = comfy_h
         render_w = int(disp.width * comfy_h / disp.height) // 2 * 2
     target_fps = disp.refresh
-    if overall == 1 and profile == "ligero":
-        target_fps = min(disp.refresh, 30 if not hw.vulkan else 60)
+    if overall == 1 and profile != "calidad":
+        # GPU muy justa: 30 FPS estables se juegan mejor que 40-50 con tirones
+        target_fps = min(disp.refresh, 30)
     elif overall <= 2 and disp.refresh > 60:
         target_fps = 60 if profile != "rendimiento" else min(disp.refresh, 90)
     elif overall == 3 and disp.refresh > 144 and profile == "calidad":
         target_fps = 144
 
-    launch = [] if hw.vulkan else ["PROTON_USE_WINED3D=1"]
-    launch.append("gamemoderun")
-    if upscale:
-        launch.append(f"gamescope -w {render_w} -h {render_h} -W {disp.width} -H {disp.height} "
-                      f"-r {target_fps} -F fsr -f --")
-    launch.append("mangohud %command%")
+    # Escala de renderizado para el lanzador fyah-juego (gamescope + FSR)
+    scale = round(100 * render_h / disp.height) if disp.height else 100
+    scale = min(SCALES, key=lambda x: abs(x - scale))
+    if profile == "ligero" or overall == 1:
+        scale = min(scale, 58 if hw.vulkan else 50)
+    # Todo lo aplica el lanzador de FyahOS según el perfil guardado
+    launch = ["fyah-juego %command%"]
 
     # --- CPU
     if profile == "ligero" and not hw.laptop:
@@ -241,6 +244,13 @@ def build_plan(hw: Hardware, profile: str = "equilibrado") -> Plan:
                 [("0", "Sin límite"), ("30", "30"), ("60", "60"), ("90", "90"), ("120", "120"), ("144", "144"),
                  ("165", "165"), ("240", "240"), (str(target_fps), str(target_fps))],
                 f"Pantalla a {disp.refresh} Hz: limitar a {target_fps} FPS da una imagen más estable y menos temperatura."),
+        Setting("render_scale", "Juegos", "Resolución de renderizado (fyah-juego)", str(scale),
+                [("100", "100 % (nativa)"), ("85", "85 %"), ("77", "77 % (FSR Calidad)"), ("67", "67 % (FSR Equilibrado)"),
+                 ("58", "58 % (FSR Rendimiento)"), ("50", "50 % (máximo rendimiento)")],
+                ("Resolución nativa: tu GPU puede con ella." if scale == 100 else
+                 f"Los juegos lanzados con «fyah-juego %command%» se dibujan al {scale} % "
+                 f"({disp.width * scale // 100}x{disp.height * scale // 100}) y FSR los reescala a {disp.width}x{disp.height}: "
+                 f"la gráfica trabaja unas {round((100 / scale) ** 2, 1)} veces menos.")),
         Setting("overlay", "Juegos", "Contador de FPS en pantalla", "off",
                 [("off", "Oculto (Mayús+F12 para mostrar)"), ("on", "Visible")],
                 "MangoHud muestra FPS, temperaturas y uso; se alterna con Mayús derecha + F12."),

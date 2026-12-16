@@ -282,7 +282,10 @@ class MainWindow(QMainWindow):
         row.addWidget(copy)
         lay = QVBoxLayout()
         lay.addWidget(label("<b>Opciones de lanzamiento para Steam</b>"))
-        lay.addWidget(label("Steam → clic derecho en el juego → Propiedades → Opciones de lanzamiento.", "reason"))
+        lay.addWidget(label("Steam → clic derecho en el juego → Propiedades → Opciones de lanzamiento. "
+                            "El lanzador de FyahOS aplica la resolución reducida con FSR, el límite de FPS, "
+                            "GameMode y NTSYNC según tu equipo. Para un juego concreto puedes forzar, por ejemplo, "
+                            "<code>FYAH_ESCALA=50 FYAH_FPS=30 fyah-juego %command%</code>.", "reason"))
         lay.addLayout(row)
         v.addWidget(card(layout=lay))
         v.addWidget(card(label("<b>Atajos durante la partida</b>"), label(

@@ -55,7 +55,9 @@ def helper(argv=None):
                 req = json.load(f)
             values, launch = req["values"], req.get("launch_options", "")
             plan = build_plan(hw, req.get("profile", "equilibrado"))
-        log = apply(values, launch, root=a.root, dry_run=a.dry_run, boot=a.boot)
+        d = hw.display
+        log = apply(values, launch, root=a.root, dry_run=a.dry_run, boot=a.boot,
+                    display=(d.width, d.height, d.refresh))
         save_state(hw.to_dict(), plan.to_dict(), values, log, root=a.root)
     except (ApplyError, OSError, KeyError, ValueError) as e:
         print(f"ERROR: {e}", file=sys.stderr)
