@@ -1,0 +1,5 @@
+[kwin]
+Grid View=none,none,Grid View
+
+[services][fyahos-hud.desktop]
+_launch=Meta+G
