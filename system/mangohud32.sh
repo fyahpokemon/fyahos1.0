@@ -25,6 +25,9 @@ if [[ "$(mh32)" -eq 0 ]]; then
       ln -sfn ../lib64 "$M/lib/x86_64-linux-gnu"; ln -sfn ../lib32 "$M/lib/i386-linux-gnu"; ln -sfn ../lib32 "$M/lib/i686-linux-gnu"
       ln -sfn lib64 "$M/x86_64-linux-gnu"; ln -sfn lib32 "$M/i386-linux-gnu"; ln -sfn lib32 "$M/i686"; ln -sfn lib64 "$M/x86_64"
       ln -sfn ../lib64 "$M/tls/x86_64"; ln -sfn ../lib32 "$M/tls/i686"
+      # El lanzador usa /usr/lib/mangohud/$LIB/, que no se resuelve en todos los sistemas: se le indican
+      # las dos rutas reales y cada programa (32 o 64 bits) carga la suya e ignora la otra.
+      sed -i 's|^MANGOHUD_LIB_NAME=.*|MANGOHUD_LIB_NAME="/usr/lib/mangohud/lib64/libMangoHud_shim.so:/usr/lib/mangohud/lib32/libMangoHud_shim.so"|' /usr/bin/mangohud
     fi
     rm -rf /tmp/mh /tmp/mangohud.tar.gz
   fi
@@ -41,7 +44,8 @@ if [[ "$(mh32)" -eq 0 ]]; then
   fi
   echo "vía 2: bibliotecas de 32 bits tras instalar: $(mh32)" >> "$MHLOG"
 fi
-PRE=$(LD_PRELOAD='/usr/lib/mangohud/$LIB/libMangoHud_shim.so' /bin/true 2>&1 | grep -c "cannot be preloaded" || true)
+# Prueba real con el lanzador: un programa de 64 bits debe tener la biblioteca de MangoHud cargada
+PRE=1; [[ "$(mangohud sh -c 'grep -c libMangoHud_shim /proc/self/maps' 2>/dev/null || echo 0)" -gt 0 ]] && PRE=0
 [[ -e /usr/lib/mangohud/lib/i386-linux-gnu/libMangoHud_shim.so ]] || PRE=1
 echo "precarga del lanzador mangohud: $([[ "$PRE" -eq 0 ]] && echo correcta || echo FALLA)" >> "$MHLOG"
 [[ "$PRE" -eq 0 ]] || { echo "RESULTADO: 0 (el lanzador mangohud no encuentra sus bibliotecas)" >> "$MHLOG"; cat "$MHLOG"; exit 1; }
