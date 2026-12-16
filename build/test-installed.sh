@@ -30,10 +30,9 @@ CH systemd-machine-id-setup >/dev/null 2>&1 || true
 cat > "$M/etc/systemd/system/fyah-test-x11.service" <<'UNIT'
 [Unit]
 Description=Prueba FyahOS: carpeta X11
-After=systemd-tmpfiles-setup.service
+After=systemd-tmpfiles-setup.service fyahos-x11-unix.service
 [Service]
 Type=oneshot
-After=fyahos-x11-unix.service
 ExecStart=/bin/sh -c 'echo "FYAH-X11 $(stat -c "%%A %%U" /tmp/.X11-unix 2>&1)" > /dev/ttyS0; echo "FYAH-X11-DBG tmp=$(findmnt -no FSTYPE /tmp) reglas=$(ls /usr/lib/tmpfiles.d /etc/tmpfiles.d | grep -ci x11) cat=$(systemd-tmpfiles --cat-config 2>/dev/null | grep -c X11-unix)" > /dev/ttyS0'
 [Install]
 WantedBy=multi-user.target
