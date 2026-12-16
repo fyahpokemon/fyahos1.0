@@ -8,7 +8,7 @@ con programas y juegos de Windows. Basado en **Kubuntu 26.04 LTS** (Plasma 6.6, 
 | Área | Qué hace FyahOS |
 |---|---|
 | **Programas de Windows** | Doble clic en cualquier `.exe`, `.msi`, `.bat` o `.lnk` y se ejecuta con Wine Staging + DXVK + VKD3D-Proton (DirectX 9 a 12 sobre Vulkan). Lo que instales aparece en el menú inicio. |
-| **Juegos** | Steam (Proton), Heroic (Epic/GOG), Lutris, Bottles, ProtonUp-Qt (Proton-GE), GameMode, MangoHud y Gamescope (FSR). |
+| **Juegos** | Steam (Proton), Discord, Heroic (Epic/GOG), Lutris, Bottles, ProtonUp-Qt (Proton-GE), GameMode, MangoHud y Gamescope (FSR). |
 | **FyahOS Optimizer** | En el primer arranque escanea CPU, GPU, RAM, discos y pantalla y aplica el perfil **Equilibrado** (o **Ligero** en equipos antiguos). Después puedes abrirlo, ver el porqué de cada ajuste, cambiar de perfil o tocar cada opción. |
 | **Rendimiento** | Núcleo XanMod para tu CPU, zram con zstd, planificador de disco por tipo (NVMe/SSD/HDD), límites de memoria de Steam Deck, BBR, caché de shaders grande, sin snap, sin telemetría ni Akonadi. |
 | **Aspecto** | Barra flotante centrada, menú inicio con el logo, tema oscuro rojo fuego, animación de arranque, menú GRUB, inicio de sesión y fondo de bloqueo propios. |

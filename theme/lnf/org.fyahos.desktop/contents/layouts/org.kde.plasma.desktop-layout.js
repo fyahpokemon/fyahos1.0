@@ -48,6 +48,7 @@ tasks.writeConfig("launchers", [
     "preferred://browser",
     "applications:steam.desktop",
     "applications:com.heroicgameslauncher.hgl.desktop",
+    "applications:com.discordapp.Discord.desktop",
     "applications:fyah-optimizer.desktop"
 ].join(","));
 tasks.writeConfig("iconSpacing", 1);

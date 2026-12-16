@@ -92,10 +92,10 @@ while read -r p; do
   "${APT[@]}" install "$p" || echo "AVISO: no se pudo instalar $p"
 done < <(tr -d '\r' < "$SRC/system/packages-optional.list")
 
-log "Flatpak + Flathub: Heroic (Epic/GOG), ProtonUp-Qt (Proton-GE) y Bottles"
+log "Flatpak + Flathub: Discord, Heroic (Epic/GOG), ProtonUp-Qt (Proton-GE) y Bottles"
 flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
   || echo "AVISO: no se pudo añadir Flathub"
-for app in com.heroicgameslauncher.hgl net.davidotek.pupgui2 com.usebottles.bottles; do
+for app in com.discordapp.Discord com.heroicgameslauncher.hgl net.davidotek.pupgui2 com.usebottles.bottles; do
   flatpak install --system -y --noninteractive flathub "$app" || echo "AVISO: no se pudo instalar $app"
 done
 
