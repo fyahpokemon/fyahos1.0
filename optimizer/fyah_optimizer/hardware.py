@@ -200,15 +200,26 @@ def _guess_nvidia_vram(name: str) -> int:
     return 0
 
 
-_OLD_GPU = re.compile(r"(GMA|HD Graphics( [23]000)?$|Ironlake|Sandy|GeForce (8|9|[2-7]\d\d) |"
-                      r"Radeon HD [2-6]\d{3}|Radeon X|Mobility Radeon)", re.I)
+# Sin Vulkan 1.3 usable: Intel hasta Haswell (HD 2000-5000, Iris 5100/5200), GeForce antiguas, Radeon HD 2000-6000
+_OLD_GPU = re.compile(r"(GMA|\bHD Graphics(?: (?:[234]\d00|5000))?(?! \d)|Iris(?: Pro)? (?:Graphics )?5[12]00|Haswell|Ivy ?Bridge|Ironlake|Sandy|"
+                      r"GeForce (8|9|[2-7]\d\d) |Radeon HD [2-6]\d{3}|Radeon X|Mobility Radeon)", re.I)
 
 
 def detect_vulkan(gpus: list[GPU]) -> bool:
+    """True si hay una GPU con Vulkan 1.3 o superior: es lo que exige DXVK 2.x/VKD3D (Proton).
+
+    Con Vulkan 1.2 o menos (p. ej. Intel Haswell/HD 4400, driver hasvk) los juegos de Windows
+    se cierran al arrancar con DXVK, así que se usa WineD3D (OpenGL).
+    """
     out = _run(["vulkaninfo", "--summary"], timeout=10)
     if out:
-        types = re.findall(r"deviceType\s*=\s*PHYSICAL_DEVICE_TYPE_(\w+)", out)
-        return any(t != "CPU" for t in types)  # llvmpipe (CPU) no cuenta
+        ok = False
+        for block in re.split(r"\n(?=GPU\d+:)", out):
+            t = re.search(r"deviceType\s*=\s*PHYSICAL_DEVICE_TYPE_(\w+)", block)
+            v = re.search(r"apiVersion\s*=\s*(\d+)\.(\d+)", block)
+            if t and t.group(1) != "CPU" and v and (int(v.group(1)), int(v.group(2))) >= (1, 3):
+                ok = True
+        return ok
     if not gpus:
         return False
     return any(g.driver not in ("radeon",) and not _OLD_GPU.search(g.name) for g in gpus)
