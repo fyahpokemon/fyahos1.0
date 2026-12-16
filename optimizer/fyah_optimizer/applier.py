@@ -209,7 +209,7 @@ def apply(values: dict[str, str], launch_options: str = "", root: str = "/", dry
         nb = ["--no-block"]
         _run(["sysctl", "--system"], log)
         _run(["udevadm", "trigger", "--subsystem-match=block"], log)
-        _run(["systemctl", *nb, "restart", "systemd-zram-setup@zram0.service"], log)
+        # zram: la nueva configuración se aplica en el siguiente arranque (reiniciarlo en uso falla)
         if v.get("gpu_driver", "sin-cambios") != "sin-cambios" or v.get("kernel", "generic") != "generic":
             log.append("PENDIENTE: driver gráfico y núcleo se instalarán al pulsar «Aplicar ajustes» en FyahOS Optimizer.")
     elif live:

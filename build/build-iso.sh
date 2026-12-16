@@ -100,6 +100,7 @@ if [[ "${FAST:-0}" == 1 ]]; then
     c "Simulación del instalador sobre Kubuntu sin modificar (referencia)"
     unsquashfs -f -d "$ROOTFS" "$SQUASH" >/dev/null
     run_install_sim || true
+    bash "$PROJECT/build/test-mangohud32.sh" "$ROOTFS" "$PROJECT" || true
     rm -rf "$ROOTFS"
   fi
 else
