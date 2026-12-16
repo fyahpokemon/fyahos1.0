@@ -10,10 +10,10 @@ MHLOG=/usr/share/fyahos/mangohud32.log; mkdir -p /usr/share/fyahos; : > "$MHLOG"
 mh32() { find /usr/lib* -path '*mangohud*' -name 'libMangoHud*.so' 2>/dev/null | xargs -r file -L 2>/dev/null | grep -c '32-bit' || true; }
 # Vía 1: versión oficial de MangoHud (GitHub), que puede traer 64 y 32 bits
 if [[ "$(mh32)" -eq 0 ]]; then
-  MH_URL=$(curl -fsSL --retry 3 https://api.github.com/repos/flightlessmango/MangoHud/releases/latest \
-           | grep -o '"browser_download_url": *"[^"]*\.tar\.gz"' | head -n1 | sed 's/.*"\(https[^"]*\)"/\1/' || true)
+  # Versión fija y comprobada (la consulta a la API de GitHub falla a menudo por límite de peticiones)
+  MH_URL="https://github.com/flightlessmango/MangoHud/releases/download/v0.8.4/MangoHud-0.8.4.r0.g992103e.tar.gz"
   echo "vía 1: URL=${MH_URL:-ninguna}" >> "$MHLOG"
-  if [[ -n "$MH_URL" ]] && curl -fsSL --retry 3 "$MH_URL" -o /tmp/mangohud.tar.gz; then
+  if [[ -n "$MH_URL" ]] && curl -fsSL --retry 5 --retry-delay 10 "$MH_URL" -o /tmp/mangohud.tar.gz; then
     rm -rf /tmp/mh && mkdir -p /tmp/mh && tar -xzf /tmp/mangohud.tar.gz -C /tmp/mh
     PKG=$(find /tmp/mh -name 'MangoHud-package.tar' | head -n1)
     echo "vía 1: paquete=${PKG:-no encontrado}; contenido 32 bits: $( [[ -n "$PKG" ]] && tar -tf "$PKG" | grep -E 'lib32|i386|i686' | head -n3 | tr '\n' ' ')" >> "$MHLOG"
