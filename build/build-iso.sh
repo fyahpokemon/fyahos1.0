@@ -89,7 +89,7 @@ run_install_sim() {
   cat "$WORK/sim.log"
   # publicar el resultado como anotación (visible en GitHub sin iniciar sesión)
   if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
-    local msg; msg=$(sed 's/\x1b\[[0-9;]*m//g' "$WORK/sim.log" | tail -c 60000 | sed 's/%/%25/g' | sed -z 's/\n/%0A/g')
+    local msg; msg=$(sed 's/\x1b\[[0-9;]*m//g' "$WORK/sim.log" | tail -c 60000 | sed 's/%/%25/g' | sed -z 's/\n/%0A/g' || true)
     echo "::notice title=Simulación del instalador ($([[ $st -eq 0 ]] && echo OK || echo FALLA))::$msg"
   fi
   return $st
@@ -126,7 +126,7 @@ echo "Aplicaciones Flatpak: $APPS"
 [[ -n "${GITHUB_ACTIONS:-}" ]] && echo "::notice title=Aplicaciones Flatpak incluidas::$APPS"
 MH32=$(chroot "$ROOTFS" sh -c "find /usr/lib* -path '*mangohud*' -name 'libMangoHud*.so' 2>/dev/null | xargs -r file -L 2>/dev/null | grep -c '32-bit'" || true)
 echo "MangoHud 32 bits: ${MH32:-0} bibliotecas"
-MHLOGTXT=$(tail -n 25 "$ROOTFS/var/log/fyahos-mangohud32.log" 2>/dev/null | sed 's/%/%25/g' | sed -z 's/\n/%0A/g')
+MHLOGTXT=$( (tail -n 25 "$ROOTFS/usr/share/fyahos/mangohud32.log" 2>/dev/null || echo "sin informe") | sed 's/%/%25/g' | sed -z 's/\n/%0A/g' || true)
 [[ "${MH32:-0}" -gt 0 ]] && echo "::notice title=MangoHud 32 bits: instalado (${MH32})::$MHLOGTXT" \
   || echo "::warning title=MangoHud 32 bits: NO instalado::$MHLOGTXT"
 for pkg in gamemode:i386 mesa-vulkan-drivers:i386; do
