@@ -120,6 +120,13 @@ printf '#!/bin/sh\nexit 101\n' > "$ROOTFS/usr/sbin/policy-rc.d"; chmod +x "$ROOT
 c "Personalizando FyahOS dentro del chroot"
 chroot "$ROOTFS" /bin/bash /fyahos-src/system/customize.sh
 
+APPS="$(chroot "$ROOTFS" flatpak list --system --app --columns=application 2>/dev/null | tr '\n' ' ')"
+echo "Aplicaciones Flatpak: $APPS"
+[[ -n "${GITHUB_ACTIONS:-}" ]] && echo "::notice title=Aplicaciones Flatpak incluidas::$APPS"
+for need in com.discordapp.Discord com.heroicgameslauncher.hgl; do
+  grep -q "$need" <<< "$APPS" || echo "::warning title=Falta una aplicación::$need no se pudo instalar"
+done
+
 c "Regenerando initramfs (con la animación de arranque de FyahOS)"
 # CASPER_GENERATE_UUID: el initrd live lleva un identificador que debe coincidir con .disk/casper-uuid-*
 chroot "$ROOTFS" env CASPER_GENERATE_UUID=1 update-initramfs -u -k all
