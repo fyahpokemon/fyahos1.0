@@ -41,6 +41,14 @@ Después graba la ISO en un USB con **Rufus**, **Ventoy** o **balenaEtcher** y a
 (BIOS o UEFI, Secure Boot compatible). En el menú del USB hay un **modo compatibilidad**
 para gráficas antiguas y otro para **cargar en RAM**.
 
+## Jugar
+
+- **Lanzador `fyah-juego`**: en Steam → Propiedades del juego → Opciones de lanzamiento, escribe `fyah-juego %command%`.
+  Aplica según tu equipo resolución reducida con FSR (gráficas con Vulkan 1.3), límite de FPS, GameMode, NTSYNC
+  y, en gráficas sin Vulkan 1.3, OpenGL optimizado. Para un juego concreto: `FYAH_ESCALA=50 FYAH_FPS=30 fyah-juego %command%`.
+- **Panel de rendimiento: Meta + G** (tecla Windows + G). Cambia entre oculto → solo FPS → completo
+  (FPS, gráfica de fluidez, CPU, GPU, temperaturas, RAM). Mayús derecha + F12 lo oculta al momento.
+
 ## Requisitos del equipo
 
 | | Mínimo (perfil Ligero) | Recomendado para jugar |

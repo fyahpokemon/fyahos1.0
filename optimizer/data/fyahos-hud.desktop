@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Panel de rendimiento en juegos
+GenericName=FPS, CPU y GPU mientras juegas
+Comment=Muestra u oculta el panel de rendimiento (FPS, CPU, GPU, temperaturas). Atajo: Meta+G
+Exec=fyah-hud
+Icon=fyahos
+Terminal=false
+Categories=Game;System;
+Keywords=fps;rendimiento;mangohud;overlay;hud;
+X-KDE-Shortcuts=Meta+G

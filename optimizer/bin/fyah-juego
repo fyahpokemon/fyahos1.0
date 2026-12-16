@@ -20,9 +20,8 @@ escala=100; fps=0; ancho=1920; alto=1080; hz=60; dx=vulkan; nitidez=2
 [[ -r /etc/fyahos/game-profile ]] && . /etc/fyahos/game-profile
 escala="${FYAH_ESCALA:-$escala}"; fps="${FYAH_FPS:-$fps}"
 
-# --- Ajustes generales
-export MANGOHUD=1
-[[ "$fps" != 0 ]] && export MANGOHUD_CONFIG="fps_limit=$fps,no_display"
+# --- Panel de rendimiento (Meta+G) y límite de FPS: los gestiona MangoHud con la configuración de fyah-hud
+command -v fyah-hud >/dev/null && fyah-hud --ensure
 export mesa_glthread=true __GL_THREADED_OPTIMIZATIONS=1      # OpenGL en varios hilos
 export PULSE_LATENCY_MSEC=60                                 # sin chasquidos de audio con CPU cargada
 export DXVK_STATE_CACHE=1 PROTON_ENABLE_NVAPI=1
@@ -31,6 +30,15 @@ export DXVK_STATE_CACHE=1 PROTON_ENABLE_NVAPI=1
 
 PRE=()
 command -v gamemoderun >/dev/null && PRE+=(gamemoderun)
+# "mangohud" sirve para juegos Vulkan y OpenGL (incluidos los de 32 bits, con mangohud:i386)
+command -v mangohud >/dev/null && PRE+=(mangohud)
+if [[ "$dx" == opengl ]]; then
+  # Gráficas sin Vulkan 1.3 (p. ej. Intel HD 4000-5000): gamescope/FSR no están disponibles.
+  # Se aprovecha al máximo OpenGL: hilo aparte para el driver y sin sincronización vertical forzada.
+  export mesa_glthread=true vblank_mode=0 MESA_NO_ERROR=1
+  [[ "$escala" -lt 100 ]] && echo "FyahOS: tu gráfica no tiene Vulkan 1.3; baja la resolución dentro del juego (p. ej. 1024x576 o 1280x720)" >&2
+  escala=100
+fi
 
 # --- Resolución reducida + FSR con gamescope
 if [[ "$escala" -lt 100 ]] && command -v gamescope >/dev/null && [[ -z "${GAMESCOPE_WAYLAND_DISPLAY:-}" ]]; then

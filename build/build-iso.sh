@@ -123,6 +123,9 @@ chroot "$ROOTFS" /bin/bash /fyahos-src/system/customize.sh
 APPS="$(chroot "$ROOTFS" flatpak list --system --app --columns=application 2>/dev/null | tr '\n' ' ')"
 echo "Aplicaciones Flatpak: $APPS"
 [[ -n "${GITHUB_ACTIONS:-}" ]] && echo "::notice title=Aplicaciones Flatpak incluidas::$APPS"
+for pkg in mangohud:i386 gamemode:i386 mesa-vulkan-drivers:i386; do
+  chroot "$ROOTFS" dpkg -s "$pkg" >/dev/null 2>&1 || echo "::warning title=Falta un paquete de 32 bits::$pkg (juegos de 32 bits sin panel de FPS o sin GameMode)"
+done
 for need in com.discordapp.Discord com.heroicgameslauncher.hgl; do
   grep -q "$need" <<< "$APPS" || echo "::warning title=Falta una aplicación::$need no se pudo instalar"
 done

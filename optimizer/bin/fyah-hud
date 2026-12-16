@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# FyahOS — panel de rendimiento en juegos (como Win+G, pero discreto). Atajo: Meta+G.
+# Cada pulsación cambia el modo:  oculto → compacto (solo FPS) → completo → oculto.
+# Usa MangoHud: escribe ~/.config/MangoHud/MangoHud.conf y MangoHud lo recarga al instante en el juego.
+#   fyah-hud            siguiente modo
+#   fyah-hud MODO       oculto | compacto | completo
+#   fyah-hud --ensure   crea la configuración si no existe (lo usa fyah-juego)
+set -u
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}/MangoHud/MangoHud.conf"
+STATE="${XDG_CONFIG_HOME:-$HOME/.config}/fyahos/hud-mode"
+mkdir -p "$(dirname "$CFG")" "$(dirname "$STATE")"
+cur=$(cat "$STATE" 2>/dev/null || echo oculto)
+
+case "${1:-}" in
+  --ensure) [[ -f "$CFG" ]] && exit 0; mode="$cur" ;;
+  oculto|compacto|completo) mode="$1" ;;
+  "") case "$cur" in oculto) mode=compacto ;; compacto) mode=completo ;; *) mode=oculto ;; esac ;;
+  *) echo "Uso: fyah-hud [oculto|compacto|completo]"; exit 1 ;;
+esac
+
+fps=0
+[[ -r /etc/fyahos/game-profile ]] && fps=$(sed -n 's/^fps=//p' /etc/fyahos/game-profile)
+
+{
+  echo "# FyahOS — panel de rendimiento (modo: $mode). Lo reescribe fyah-hud (Meta+G)."
+  echo "legacy_layout=false"
+  echo "position=top-left"
+  echo "round_corners=8"
+  echo "background_alpha=0.35"
+  echo "font_size=17"
+  echo "text_color=FFFFFF"
+  echo "gpu_color=FF8A4C"
+  echo "cpu_color=F7943A"
+  echo "fps_color_change"
+  echo "fps_value=30,55"
+  echo "fps_color=E2521F,F6AA3C,5AC86E"
+  echo "toggle_hud=Shift_R+F12"
+  echo "toggle_fps_limit=Shift_L+F1"
+  [[ "${fps:-0}" != 0 ]] && echo "fps_limit=$fps" && echo "fps_limit_method=early"
+  case "$mode" in
+    oculto)   echo "no_display" ;;
+    compacto) echo "hud_compact"; echo "fps"; echo "frametime=0"; echo "fps_only" ;;
+    completo) echo "fps"; echo "frame_timing"; echo "cpu_stats"; echo "cpu_temp"; echo "gpu_stats"
+              echo "gpu_temp"; echo "ram"; echo "vram"; echo "battery"; echo "gamemode" ;;
+  esac
+} > "$CFG.tmp" && mv "$CFG.tmp" "$CFG"
+echo "$mode" > "$STATE"
+
+[[ "${1:-}" == --ensure ]] && exit 0
+# Aviso breve (en pantalla completa Plasma lo silencia para no molestar)
+command -v notify-send >/dev/null && notify-send -a "FyahOS" -i fyahos -t 1200 -h string:x-kde-display-appname:FyahOS \
+  "Panel de rendimiento: $mode" "Meta+G para cambiar" 2>/dev/null
+exit 0

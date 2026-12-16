@@ -289,7 +289,8 @@ class MainWindow(QMainWindow):
         lay.addLayout(row)
         v.addWidget(card(layout=lay))
         v.addWidget(card(label("<b>Atajos durante la partida</b>"), label(
-            "Mayús derecha + F12: mostrar u ocultar FPS y temperaturas<br>"
+            "<b>Meta + G</b>: panel de rendimiento (oculto → solo FPS → completo con CPU, GPU y temperaturas)<br>"
+            "Mayús derecha + F12: mostrar u ocultar el panel al momento<br>"
             "Mayús izquierda + F1: activar o quitar el límite de FPS", "reason")))
         v.addWidget(card(label("<b>Compatibilidad</b>"), label(
             "Los juegos y programas de Windows se ejecutan con Proton (Steam) y Wine (doble clic en cualquier .exe). "
