@@ -37,7 +37,17 @@ ExecStart=/bin/sh -c 'echo "FYAH-X11 $(stat -c "%%A %%U" /tmp/.X11-unix 2>&1)" >
 [Install]
 WantedBy=multi-user.target
 UNIT
-CH systemctl enable fyah-test-x11.service >/dev/null 2>&1
+cat > "$M/etc/systemd/system/fyah-test-x11-late.service" <<'UNIT'
+[Unit]
+Description=Prueba FyahOS: carpeta X11 (comprobación tardía)
+After=display-manager.service
+[Service]
+Type=simple
+ExecStart=/bin/sh -c 'sleep 60; echo "FYAH-X11-LATE $(stat -c "%%A %%U" /tmp/.X11-unix 2>&1)" > /dev/ttyS0'
+[Install]
+WantedBy=multi-user.target
+UNIT
+CH systemctl enable fyah-test-x11.service fyah-test-x11-late.service >/dev/null 2>&1
 CH update-initramfs -k all -c -t >/dev/null 2>&1 || { echo "update-initramfs falla en el sistema instalado"; exit 1; }
 KVER=$(ls "$M/lib/modules" | sort -V | tail -n1)
 cp "$M/boot/vmlinuz-$KVER" "$W/vmlinuz"; cp "$M/boot/initrd.img-$KVER" "$W/initrd"
@@ -56,7 +66,7 @@ res=2; t0=$SECONDS
 for _ in $(seq 1 90); do
   sleep 10
   if grep -qaE "Started .*(sddm|Simple Desktop Display Manager)" "$LOG" && grep -qaE "Reached target .*Graphical" "$LOG"; then
-    sleep 75   # el greeter tarda unos segundos: se comprueba que no se cae
+    sleep 80   # el greeter tarda unos segundos: se comprueba que no se cae
     if grep -qaiE "Greeter stopped|Display server (failed|stopping)|Could not start Display server|HELPER_OTHER_ERROR|sddm-greeter.*(Segmentation|Aborted|core dumped)" "$LOG"; then res=3; else res=0; fi
     break
   fi
@@ -77,10 +87,11 @@ echo "Tiempo hasta la pantalla de inicio: $((SECONDS - t0)) s"
 echo "--- servicios de FyahOS ---"; CLEAN | grep -aE "FyahOS" | head -n 10
 echo "--- pantalla de inicio (sddm/kwin) ---"; CLEAN | grep -aiE "sddm|kwin_wayland|greeter" | grep -aiE "error|fail|crash|abort|cannot|could not" | sort -u | head -n 15
 echo "--- servicio de cuentas (accounts-daemon) ---"; CLEAN | grep -aiE "accounts-daemon|accountsservice" | grep -av "Starting\|Started" | sort -u | head -n 15
-echo "--- carpeta de Xwayland (/tmp/.X11-unix) ---"; CLEAN | grep -a "FYAH-X11" | grep -v Description | head -n 4
+echo "--- carpeta de Xwayland (/tmp/.X11-unix) ---"; CLEAN | grep -a "FYAH-X11" | grep -v Description | head -n 5
 echo "--- esperas largas ---"; CLEAN | grep -aE "A (start|stop) job is running|Timed out|Dependency failed|Failed to start" | sort -u | head -n 12
 case $res in
-  0) if ! CLEAN | grep -qa "FYAH-X11 drwxrwxrwt root"; then
+  0) CLEAN > "$W/serial.txt"
+     if ! grep -a "FYAH-X11 drwxrwxrwt root" "$W/serial.txt" >/dev/null || ! grep -a "FYAH-X11-LATE drwxrwxrwt root" "$W/serial.txt" >/dev/null; then
        echo "INSTALADO FALLA: /tmp/.X11-unix no existe o tiene permisos incorrectos (Steam y Wine no abrirían)"
        rm -f "$W/disk.img"; exit 1
      fi
