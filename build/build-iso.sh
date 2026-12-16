@@ -125,8 +125,9 @@ echo "Aplicaciones Flatpak: $APPS"
 [[ -n "${GITHUB_ACTIONS:-}" ]] && echo "::notice title=Aplicaciones Flatpak incluidas::$APPS"
 MH32=$(chroot "$ROOTFS" sh -c "find /usr/lib* -path '*mangohud*' -name 'libMangoHud*.so' 2>/dev/null | xargs -r file -L 2>/dev/null | grep -c '32-bit'" || true)
 echo "MangoHud 32 bits: ${MH32:-0} bibliotecas"
-[[ "${MH32:-0}" -gt 0 ]] && echo "::notice title=MangoHud 32 bits::instalado (${MH32} bibliotecas)" \
-  || echo "::warning title=MangoHud 32 bits::no instalado: el panel de FPS no funcionará en juegos de 32 bits"
+MHLOGTXT=$(tail -n 25 "$ROOTFS/var/log/fyahos-mangohud32.log" 2>/dev/null | sed 's/%/%25/g' | sed -z 's/\n/%0A/g')
+[[ "${MH32:-0}" -gt 0 ]] && echo "::notice title=MangoHud 32 bits: instalado (${MH32})::$MHLOGTXT" \
+  || echo "::warning title=MangoHud 32 bits: NO instalado::$MHLOGTXT"
 for pkg in gamemode:i386 mesa-vulkan-drivers:i386; do
   chroot "$ROOTFS" dpkg -s "$pkg" >/dev/null 2>&1 || echo "::warning title=Falta un paquete de 32 bits::$pkg (juegos de 32 bits sin panel de FPS o sin GameMode)"
 done
