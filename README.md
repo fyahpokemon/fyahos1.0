@@ -49,6 +49,13 @@ para gráficas antiguas y otro para **cargar en RAM**.
 - **Panel de rendimiento: Meta + G** (tecla Windows + G). Cambia entre oculto → solo FPS → completo
   (FPS, gráfica de fluidez, CPU, GPU, temperaturas, RAM). Mayús derecha + F12 lo oculta al momento.
 
+## Instalar programas
+
+- **Programas de Windows (.exe, .msi):** doble clic, se ejecutan con la capa de compatibilidad.
+- **Programas de Linux (.deb, .AppImage, Flatpak):** doble clic; el instalador de FyahOS pregunta, pide la
+  contraseña en una ventana y avisa al terminar. Sin comandos.
+- **Tienda Discover:** busca e instala aplicaciones con un clic.
+
 ## Requisitos del equipo
 
 | | Mínimo (perfil Ligero) | Recomendado para jugar |

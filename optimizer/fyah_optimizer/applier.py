@@ -195,7 +195,8 @@ def apply(values: dict[str, str], launch_options: str = "", root: str = "/", dry
 
     # parámetros del núcleo
     if "mitigations" in v or "split_lock" in v or "gpu_driver" in v:
-        params = ["quiet", "splash", "nowatchdog"]
+        # arranque silencioso: solo el logo de FyahOS, sin mensajes de texto ni cursor parpadeando
+        params = ["quiet", "splash", "loglevel=3", "rd.udev.log_level=3", "vt.global_cursor_default=0", "nowatchdog"]
         if v.get("mitigations") == "off":
             params.append("mitigations=off")
         if v.get("split_lock") == "off":

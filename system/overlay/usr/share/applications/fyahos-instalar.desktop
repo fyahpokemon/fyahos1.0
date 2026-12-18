@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Instalador de programas de FyahOS
+Comment=Instala programas con doble clic (.deb, .AppImage, Flatpak)
+Exec=fyah-instalar %f
+Icon=system-software-install
+Terminal=false
+NoDisplay=true
+MimeType=application/vnd.debian.binary-package;application/x-deb;application/x-debian-package;application/vnd.appimage;application/x-iso9660-appimage;application/x-appimage;application/vnd.flatpak.ref;application/vnd.flatpak;application/x-rpm;

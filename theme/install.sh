@@ -89,8 +89,11 @@ cat > /etc/default/grub.d/80-fyahos-theme.cfg <<EOF
 GRUB_DISTRIBUTOR="FyahOS"
 GRUB_THEME="$G/theme.txt"
 GRUB_GFXMODE=auto
-GRUB_TIMEOUT_STYLE=menu
-GRUB_TIMEOUT=3
+# Inicio limpio: sin menú ni cuenta atrás (Esc o Mayús al encender lo muestran si hace falta).
+# Si hay otro sistema instalado (p. ej. Windows), GRUB muestra el menú igualmente para poder elegir.
+GRUB_TIMEOUT_STYLE=hidden
+GRUB_TIMEOUT=0
+GRUB_RECORDFAIL_TIMEOUT=0
 EOF
 
 echo "-> Instalador (Calamares)"

@@ -120,9 +120,12 @@ def build_plan(hw: Hardware, profile: str = "equilibrado") -> Plan:
         render_h = comfy_h
         render_w = int(disp.width * comfy_h / disp.height) // 2 * 2
     target_fps = disp.refresh
-    if overall == 1 and profile != "calidad":
-        # GPU muy justa: 30 FPS estables se juegan mejor que 40-50 con tirones
+    if overall == 1 and profile != "calidad" and not hw.vulkan:
+        # GPU muy antigua (sin Vulkan 1.3): 30 FPS estables se juegan mejor que 40-50 con tirones
         target_fps = min(disp.refresh, 30)
+    elif overall == 1:
+        # Gráfica integrada moderna (Intel HD 500+, Vega...): 60 FPS como máximo
+        target_fps = min(disp.refresh, 60)
     elif overall <= 2 and disp.refresh > 60:
         target_fps = 60 if profile != "rendimiento" else min(disp.refresh, 90)
     elif overall == 3 and disp.refresh > 144 and profile == "calidad":
