@@ -18,10 +18,15 @@ set -u
 # Valores por defecto (por si el Optimizer aún no se ha ejecutado)
 escala=100; fps=0; ancho=1920; alto=1080; hz=60; dx=vulkan; nitidez=2
 [[ -r /etc/fyahos/game-profile ]] && . /etc/fyahos/game-profile
+# Ajustes propios de este juego (los afina fyah-analizar tras cada partida)
+JUEGO="${SteamAppId:-${SteamGameId:-$(basename "${!#}" | tr -c 'A-Za-z0-9._-' '_')}}"
+[[ -r "$HOME/.config/fyahos/juegos/$JUEGO.conf" ]] && . "$HOME/.config/fyahos/juegos/$JUEGO.conf"
 escala="${FYAH_ESCALA:-$escala}"; fps="${FYAH_FPS:-$fps}"
 
 # --- Panel de rendimiento (Meta+G) y límite de FPS: los gestiona MangoHud con la configuración de fyah-hud
 command -v fyah-hud >/dev/null && fyah-hud --ensure
+# Límite de FPS de este juego también para juegos Vulkan/DXVK sin gamescope
+[[ "$fps" != 0 ]] && export DXVK_FRAME_RATE="$fps"
 export mesa_glthread=true __GL_THREADED_OPTIMIZATIONS=1      # OpenGL en varios hilos
 export PULSE_LATENCY_MSEC=60                                 # sin chasquidos de audio con CPU cargada
 export DXVK_STATE_CACHE=1 PROTON_ENABLE_NVAPI=1
@@ -31,7 +36,7 @@ export DXVK_STATE_CACHE=1 PROTON_ENABLE_NVAPI=1
 PRE=()
 command -v gamemoderun >/dev/null && PRE+=(gamemoderun)
 # "mangohud" sirve para juegos Vulkan y OpenGL (incluidos los de 32 bits, con mangohud:i386)
-command -v mangohud >/dev/null && PRE+=(mangohud)
+MH=(); command -v mangohud >/dev/null && MH=(mangohud)
 if [[ "$dx" == opengl ]]; then
   # Gráficas sin Vulkan 1.3 (p. ej. Intel HD 4000-5000): gamescope/FSR no están disponibles.
   # Se aprovecha al máximo OpenGL: hilo aparte para el driver y sin sincronización vertical forzada.
@@ -46,7 +51,11 @@ if [[ "$escala" -lt 100 ]] && command -v gamescope >/dev/null && [[ -z "${GAMESC
   GS=(gamescope -w "$rw" -h "$rh" -W "$ancho" -H "$alto" -F fsr --fsr-sharpness "$nitidez" -f)
   [[ "$fps" != 0 ]] && GS+=(-r "$fps")
   echo "FyahOS: $rw x $rh → $ancho x $alto con FSR, ${fps/#0/sin límite} FPS" >&2
-  exec "${PRE[@]}" "${GS[@]}" -- "$@"
+  "${PRE[@]}" "${GS[@]}" -- "${MH[@]}" "$@"; st=$?
+else
+  echo "FyahOS: resolución nativa, ${fps/#0/sin límite} FPS" >&2
+  "${PRE[@]}" "${MH[@]}" "$@"; st=$?
 fi
-echo "FyahOS: resolución nativa, ${fps/#0/sin límite} FPS" >&2
-exec "${PRE[@]}" "$@"
+# Análisis de la partida (registro de MangoHud) y ajuste para la próxima vez
+command -v fyah-analizar >/dev/null && [[ "${FYAH_ANALIZAR:-1}" == 1 ]] && (sleep 2; fyah-analizar --juego "$JUEGO") &
+exit $st

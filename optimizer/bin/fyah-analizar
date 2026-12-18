@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""FyahOS — analizador de partidas.
+
+Lee el registro que MangoHud graba mientras juegas (FPS, tiempos de fotograma, uso de CPU/GPU,
+frecuencias, temperaturas, memoria), localiza las caídas de rendimiento, explica su causa y ajusta
+el perfil de ese juego para la siguiente partida (resolución de renderizado y límite de FPS).
+
+  fyah-analizar                 analiza el último registro y muestra el informe
+  fyah-analizar ARCHIVO.csv     analiza un registro concreto
+  fyah-analizar --juego ID      además guarda el ajuste para ese juego (lo hace fyah-juego al cerrar)
+  fyah-analizar --texto         solo imprime el informe (sin ventana)
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import glob
+import os
+import statistics
+import subprocess
+import sys
+from pathlib import Path
+
+LOGDIR = Path.home() / ".local/share/fyahos/registros"
+GAMEDIR = Path.home() / ".config/fyahos/juegos"
+SCALES = [100, 85, 77, 67, 58, 50]
+
+
+def read_log(path: Path) -> list[dict]:
+    rows, header = [], None
+    with open(path, newline="", errors="replace") as f:
+        for line in csv.reader(f):
+            if not line:
+                continue
+            if header is None:
+                if line[0].strip().lower() == "fps":
+                    header = [c.strip().lower() for c in line]
+                continue
+            try:
+                rows.append({h: float(v) for h, v in zip(header, line) if v.strip() != ""})
+            except ValueError:
+                continue
+    return rows
+
+
+def avg(rows, key):
+    vals = [r[key] for r in rows if key in r]
+    return statistics.fmean(vals) if vals else None
+
+
+def analyze(rows: list[dict]) -> dict:
+    rows = [r for r in rows if r.get("fps", 0) > 0]
+    if len(rows) < 20:
+        return {"ok": False, "motivo": "La partida fue demasiado corta para analizarla (juega al menos un minuto)."}
+    # se descartan los primeros segundos (pantallas de carga)
+    rows = rows[max(5, len(rows) // 20):]
+    fps = sorted(r["fps"] for r in rows)
+    med = statistics.median(fps)
+    p1 = fps[max(0, len(fps) // 100)]
+    low = [r for r in rows if r["fps"] < med * 0.6]
+    normal = [r for r in rows if r["fps"] >= med * 0.85]
+    res = {"ok": True, "muestras": len(rows), "fps_medio": statistics.fmean(fps), "fps_mediana": med,
+           "fps_1": p1, "pct_caidas": 100 * len(low) / len(rows), "causa": "estable", "consejos": []}
+    if not low:
+        res["causa"] = "estable"
+        return res
+
+    g_low, c_low = avg(low, "gpu_load"), avg(low, "cpu_load")
+    clk_low, clk_norm = avg(low, "gpu_core_clock"), avg(normal, "gpu_core_clock") if normal else None
+    t_low = max(avg(low, "cpu_temp") or 0, avg(low, "gpu_temp") or 0)
+    swap = avg(low, "swap_used")
+    res.update(gpu_caidas=g_low, cpu_caidas=c_low, temp_caidas=t_low)
+
+    if t_low >= 90 or (clk_low and clk_norm and clk_low < clk_norm * 0.75 and t_low >= 80):
+        res["causa"] = "temperatura"
+        res["consejos"] += ["El equipo se calienta y baja su velocidad para protegerse (thermal throttling).",
+                            "Limpia el polvo de ventiladores y rejillas; en portátiles, juega sobre una superficie dura.",
+                            "Bajar el límite de FPS reduce el calor y estabiliza la partida."]
+    elif swap and swap > 0.3:
+        res["causa"] = "memoria"
+        res["consejos"] += ["Se acaba la memoria RAM durante las caídas.",
+                            "Cierra el navegador y Discord mientras juegas, o baja la calidad de texturas."]
+    elif g_low is not None and g_low >= 85:
+        res["causa"] = "gpu"
+        res["consejos"] += ["La gráfica va al límite en las caídas.",
+                            "Se reduce la resolución de renderizado (FSR) para la próxima partida.",
+                            "Dentro del juego: baja sombras, antialiasing y efectos de partículas."]
+    elif c_low is not None and (c_low >= 75 or ((g_low or 0) < 60 and c_low >= 85 / (os.cpu_count() or 4))):
+        # cpu_load es la media de todos los núcleos: un solo hilo saturado (física, PhysX) en 4 núcleos ≈ 25 %
+        res["causa"] = "cpu"
+        res["consejos"] += ["El procesador va al límite en las caídas (física, IA, multitudes).",
+                            "Desactiva PhysX/física avanzada y reduce la densidad de multitudes o de detalles.",
+                            "Bajar la resolución no ayudará aquí: el límite está en el procesador."]
+    else:
+        res["causa"] = "shaders"
+        res["consejos"] += ["Ni la CPU ni la GPU están al límite: las caídas son tirones de compilación de shaders",
+                            "o de carga de datos, y se reducen al repetir zonas.",
+                            "Activa en Steam: Ajustes → Descargas → Precarga de shaders."]
+    return res
+
+
+def tune(res: dict, game: str):
+    """Guarda el ajuste del juego para la próxima partida."""
+    GAMEDIR.mkdir(parents=True, exist_ok=True)
+    conf = GAMEDIR / f"{game}.conf"
+    cur = {}
+    if conf.exists():
+        for line in conf.read_text().splitlines():
+            if "=" in line and not line.startswith("#"):
+                k, v = line.split("=", 1)
+                cur[k.strip()] = v.strip()
+    prof = {}
+    try:
+        for line in Path("/etc/fyahos/game-profile").read_text().splitlines():
+            if "=" in line:
+                k, v = line.split("=", 1)
+                prof[k] = v
+    except OSError:
+        pass
+    escala = int(cur.get("escala", prof.get("escala", 100)))
+    fps_lim = int(cur.get("fps", prof.get("fps", 60)) or 60)
+    cambios = []
+    if res["causa"] == "gpu" and escala > SCALES[-1] and prof.get("dx", "vulkan") == "vulkan":
+        escala = next(s for s in SCALES if s < escala)
+        cambios.append(f"resolución de renderizado al {escala} %")
+    if res["causa"] in ("gpu", "cpu", "temperatura") and res["fps_mediana"] < fps_lim * 0.8:
+        nuevo = 30 if res["fps_mediana"] < 45 else 45
+        if nuevo < fps_lim:
+            fps_lim = nuevo
+            cambios.append(f"límite de {fps_lim} FPS (estable en lugar de subir y bajar)")
+    if res["causa"] == "estable" and res["fps_1"] > fps_lim * 0.95 and escala < 100:
+        escala = next(s for s in reversed(SCALES) if s > escala)
+        cambios.append(f"va sobrado: resolución de renderizado al {escala} %")
+    if cambios:
+        conf.write_text(f"# Ajustado por fyah-analizar tras la última partida\nescala={escala}\nfps={fps_lim}\n")
+    return cambios
+
+
+def report(res: dict, cambios: list[str]) -> str:
+    if not res["ok"]:
+        return res["motivo"]
+    nombres = {"estable": "Partida estable", "gpu": "Caídas por la gráfica", "cpu": "Caídas por el procesador",
+               "temperatura": "Caídas por temperatura", "memoria": "Caídas por falta de memoria",
+               "shaders": "Tirones de compilación de shaders"}
+    t = [nombres[res["causa"]],
+         f"FPS medios {res['fps_medio']:.0f} · mínimos (1 %) {res['fps_1']:.0f} · tiempo en caídas {res['pct_caidas']:.0f} %"]
+    if res.get("gpu_caidas") is not None or res.get("cpu_caidas") is not None:
+        t.append(f"En las caídas: GPU {res.get('gpu_caidas') or 0:.0f} % · CPU {res.get('cpu_caidas') or 0:.0f} % · "
+                 f"{res.get('temp_caidas') or 0:.0f} °C")
+    t += [""] + res["consejos"]
+    if cambios:
+        t += ["", "Para la próxima partida FyahOS ha ajustado: " + "; ".join(cambios) + "."]
+    return "\n".join(t)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("archivo", nargs="?")
+    ap.add_argument("--juego")
+    ap.add_argument("--texto", action="store_true")
+    a = ap.parse_args()
+    path = Path(a.archivo) if a.archivo else None
+    if path is None:
+        logs = sorted(glob.glob(str(LOGDIR / "*.csv")), key=os.path.getmtime)
+        logs = [l for l in logs if not l.endswith("_summary.csv")]
+        if not logs:
+            print("No hay registros de partidas. Lanza un juego con «fyah-juego %command%».")
+            return 1
+        path = Path(logs[-1])
+        for old in logs[:-20]:  # se guardan las 20 últimas partidas
+            try:
+                os.remove(old)
+            except OSError:
+                pass
+    res = analyze(read_log(path))
+    cambios = tune(res, a.juego) if (a.juego and res["ok"]) else []
+    txt = report(res, cambios)
+    print(txt)
+    if not a.texto and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        subprocess.Popen(["kdialog", "--title", "FyahOS — análisis de la partida", "--icon", "fyahos", "--msgbox", txt],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

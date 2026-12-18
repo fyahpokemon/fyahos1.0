@@ -8,7 +8,7 @@
 set -u
 CFG="${XDG_CONFIG_HOME:-$HOME/.config}/MangoHud/MangoHud.conf"
 STATE="${XDG_CONFIG_HOME:-$HOME/.config}/fyahos/hud-mode"
-mkdir -p "$(dirname "$CFG")" "$(dirname "$STATE")"
+mkdir -p "$(dirname "$CFG")" "$(dirname "$STATE")" "$HOME/.local/share/fyahos/registros"
 cur=$(cat "$STATE" 2>/dev/null || echo oculto)
 
 case "${1:-}" in
@@ -34,6 +34,11 @@ fps=0
   echo "fps_color_change"
   echo "fps_value=30,55"
   echo "fps_color=E2521F,F6AA3C,5AC86E"
+  # Registro de cada partida para el analizador (fyah-analizar); Mayús izq.+F2 lo pausa
+  echo "output_folder=$HOME/.local/share/fyahos/registros"
+  echo "autostart_log=3"
+  echo "log_interval=200"
+  echo "toggle_logging=Shift_L+F2"
   echo "toggle_hud=Shift_R+F12"
   echo "toggle_fps_limit=Shift_L+F1"
   [[ "${fps:-0}" != 0 ]] && echo "fps_limit=$fps" && echo "fps_limit_method=early"

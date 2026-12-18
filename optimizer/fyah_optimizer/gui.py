@@ -292,6 +292,10 @@ class MainWindow(QMainWindow):
             "<b>Meta + G</b>: panel de rendimiento (oculto → solo FPS → completo con CPU, GPU y temperaturas)<br>"
             "Mayús derecha + F12: mostrar u ocultar el panel al momento<br>"
             "Mayús izquierda + F1: activar o quitar el límite de FPS", "reason")))
+        v.addWidget(card(label("<b>Análisis de partidas</b>"), label(
+            "Los juegos lanzados con fyah-juego graban un registro de rendimiento. Al cerrar el juego, FyahOS "
+            "explica la causa de las caídas (gráfica, procesador, temperatura, memoria o shaders) y ajusta ese "
+            "juego para la siguiente partida. Puedes repetir el último análisis con «fyah-analizar».", "reason")))
         v.addWidget(card(label("<b>Compatibilidad</b>"), label(
             "Los juegos y programas de Windows se ejecutan con Proton (Steam) y Wine (doble clic en cualquier .exe). "
             "Los juegos con antitrampas a nivel de núcleo (Valorant, Fortnite, algunos Call of Duty) no funcionan "
