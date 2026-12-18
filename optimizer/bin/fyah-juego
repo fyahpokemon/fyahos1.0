@@ -30,6 +30,13 @@ command -v fyah-hud >/dev/null && fyah-hud --ensure
 export mesa_glthread=true __GL_THREADED_OPTIMIZATIONS=1      # OpenGL en varios hilos
 export PULSE_LATENCY_MSEC=60                                 # sin chasquidos de audio con CPU cargada
 export DXVK_STATE_CACHE=1 PROTON_ENABLE_NVAPI=1
+# Sin VSync dentro del juego: con VSync, si un fotograma tarda algo más de 16,7 ms el juego cae de golpe
+# a 30, 20 o 15 FPS con la gráfica medio parada. En Wayland el escritorio ya evita los cortes de imagen,
+# y el ritmo lo marca el límite de FPS. FYAH_VSYNC=1 lo deja como esté en el juego.
+if [[ "${FYAH_VSYNC:-0}" != 1 ]]; then
+  export DXVK_CONFIG="${DXVK_CONFIG:+$DXVK_CONFIG; }dxgi.syncInterval = 0; d3d9.presentInterval = 0"
+  export vblank_mode=0 __GL_SYNC_TO_VBLANK=0
+fi
 [[ -e /dev/ntsync ]] && export PROTON_USE_NTSYNC=1 WINENTSYNC=1
 if [[ "$dx" == opengl || "${FYAH_WINED3D:-0}" == 1 ]]; then
   export PROTON_USE_WINED3D=1                                # gráficas sin Vulkan 1.3
@@ -53,7 +60,8 @@ fi
 if [[ "$escala" -lt 100 ]] && command -v gamescope >/dev/null && [[ -z "${GAMESCOPE_WAYLAND_DISPLAY:-}" ]]; then
   rw=$(( ancho * escala / 100 / 2 * 2 )); rh=$(( alto * escala / 100 / 2 * 2 ))
   GS=(gamescope -w "$rw" -h "$rh" -W "$ancho" -H "$alto" -F fsr --fsr-sharpness "$nitidez" -f)
-  [[ "$fps" != 0 ]] && GS+=(-r "$fps")
+  # Sin "-r": el limitador de gamescope en modo ventana alterna 1 y 2 refrescos (tirones);
+  # el límite lo aplican DXVK/MangoHud, que reparten los fotogramas de forma uniforme.
   echo "FyahOS: $rw x $rh → $ancho x $alto con FSR, ${fps/#0/sin límite} FPS" >&2
   "${PRE[@]}" "${GS[@]}" -- "${MH[@]}" "$@"; st=$?
 else

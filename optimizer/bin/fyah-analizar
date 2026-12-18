@@ -62,6 +62,23 @@ def analyze(rows: list[dict]) -> dict:
     normal = [r for r in rows if r["fps"] >= med * 0.85]
     res = {"ok": True, "muestras": len(rows), "fps_medio": statistics.fmean(fps), "fps_mediana": med,
            "fps_1": p1, "pct_caidas": 100 * len(low) / len(rows), "causa": "estable", "consejos": []}
+    # Sincronización vertical clásica: los FPS se pegan a 1/2 o 1/3 del refresco (30/20 en 60 Hz)
+    # con la gráfica desocupada. No falta potencia: el juego espera al monitor.
+    hz = 60
+    try:
+        for line in Path("/etc/fyahos/game-profile").read_text().splitlines():
+            if line.startswith("hz="):
+                hz = int(line[3:] or 60)
+    except (OSError, ValueError):
+        pass
+    g_all = avg(rows, "gpu_load")
+    if g_all is not None and g_all < 75 and any(abs(med - hz / d) <= 2 for d in (2, 3)):
+        res["causa"] = "vsync"
+        res["consejos"] += [f"Los FPS se quedan clavados en {round(med)} (fracción de {hz} Hz) con la gráfica al "
+                            f"{round(g_all)} %: es la sincronización vertical (VSync) del juego.",
+                            "FyahOS la desactiva al lanzar el juego (la pantalla sigue sin cortes gracias al escritorio).",
+                            "Si aún pasa, desactiva «VSync» en las opciones gráficas del juego."]
+        return res
     if not low:
         res["causa"] = "estable"
         return res
@@ -140,7 +157,7 @@ def tune(res: dict, game: str):
 def report(res: dict, cambios: list[str]) -> str:
     if not res["ok"]:
         return res["motivo"]
-    nombres = {"estable": "Partida estable", "gpu": "Caídas por la gráfica", "cpu": "Caídas por el procesador",
+    nombres = {"estable": "Partida estable", "vsync": "FPS frenados por la sincronización vertical", "gpu": "Caídas por la gráfica", "cpu": "Caídas por el procesador",
                "temperatura": "Caídas por temperatura", "memoria": "Caídas por falta de memoria",
                "shaders": "Tirones de compilación de shaders"}
     t = [nombres[res["causa"]],
