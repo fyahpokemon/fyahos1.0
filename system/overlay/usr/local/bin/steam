@@ -1,0 +1,8 @@
+#!/bin/sh
+# FyahOS: antes de abrir Steam (y al cerrarlo) pone «fyah-juego %command%» en los juegos,
+# para que todos se abran con los ajustes de FyahOS sin configurar nada.
+command -v fyah-steam-opciones >/dev/null && fyah-steam-opciones >/dev/null 2>&1
+for s in /usr/games/steam /usr/bin/steam; do [ -x "$s" ] && break; done
+"$s" "$@"; st=$?
+command -v fyah-steam-opciones >/dev/null && (sleep 5; fyah-steam-opciones >/dev/null 2>&1) &
+exit $st

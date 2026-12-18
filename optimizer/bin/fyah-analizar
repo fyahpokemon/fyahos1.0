@@ -13,6 +13,7 @@ el perfil de ese juego para la siguiente partida (resolución de renderizado y l
 from __future__ import annotations
 
 import argparse
+import shutil
 import csv
 import glob
 import os
@@ -158,6 +159,7 @@ def main():
     ap.add_argument("archivo", nargs="?")
     ap.add_argument("--juego")
     ap.add_argument("--texto", action="store_true")
+    ap.add_argument("--silencioso", action="store_true", help="solo un aviso si se ha ajustado algo")
     a = ap.parse_args()
     path = Path(a.archivo) if a.archivo else None
     if path is None:
@@ -176,6 +178,12 @@ def main():
     cambios = tune(res, a.juego) if (a.juego and res["ok"]) else []
     txt = report(res, cambios)
     print(txt)
+    if a.silencioso:
+        if cambios and shutil.which("notify-send"):
+            subprocess.Popen(["notify-send", "-a", "FyahOS", "-i", "fyahos", "FyahOS ha optimizado el juego",
+                              "Para la próxima partida: " + "; ".join(cambios) + ". (Detalles: fyah-analizar)"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return 0
     if not a.texto and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
         subprocess.Popen(["kdialog", "--title", "FyahOS — análisis de la partida", "--icon", "fyahos", "--msgbox", txt],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

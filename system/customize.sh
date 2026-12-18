@@ -116,6 +116,11 @@ systemctl disable ModemManager.service cups-browsed.service 2>/dev/null || true
 
 log "Archivos del sistema FyahOS"
 cp -a "$SRC/system/overlay/." /
+# Steam se abre a través de /usr/local/bin/steam (aplica fyah-juego a todos los juegos)
+if [ -f /usr/share/applications/steam.desktop ]; then
+  mkdir -p /usr/local/share/applications
+  sed -E 's#^Exec=(/usr/games/|/usr/bin/)?steam#Exec=/usr/local/bin/steam#' /usr/share/applications/steam.desktop > /usr/local/share/applications/steam.desktop
+fi
 echo "$VERSION" > /etc/fyahos/version
 chmod 755 /usr/bin/fyah-run-exe
 update-mime-database /usr/share/mime >/dev/null 2>&1 || true

@@ -1,0 +1,9 @@
+[Unit]
+Description=FyahOS: ajustes automáticos para los juegos de Steam
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/fyah-steam-opciones
+
+[Install]
+WantedBy=default.target

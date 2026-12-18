@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # FyahOS — lanzador de juegos con los ajustes del Optimizer.
-# En Steam: clic derecho en el juego → Propiedades → Opciones de lanzamiento:   fyah-juego %command%
+# En Steam FyahOS lo pone solo en todos los juegos (fyah-steam-opciones). A mano sería:  fyah-juego %command%
 # En Heroic/Lutris: úsalo como "envoltorio" (wrapper) del juego.
 #
 # Hace, según tu equipo (perfil guardado por FyahOS Optimizer en /etc/fyahos/game-profile):
@@ -31,7 +31,11 @@ export mesa_glthread=true __GL_THREADED_OPTIMIZATIONS=1      # OpenGL en varios 
 export PULSE_LATENCY_MSEC=60                                 # sin chasquidos de audio con CPU cargada
 export DXVK_STATE_CACHE=1 PROTON_ENABLE_NVAPI=1
 [[ -e /dev/ntsync ]] && export PROTON_USE_NTSYNC=1 WINENTSYNC=1
-[[ "$dx" == opengl ]] && export PROTON_USE_WINED3D=1         # gráficas sin Vulkan
+if [[ "$dx" == opengl || "${FYAH_WINED3D:-0}" == 1 ]]; then
+  export PROTON_USE_WINED3D=1                                # gráficas sin Vulkan 1.3
+else
+  unset PROTON_USE_WINED3D   # con Vulkan, DXVK es mucho más rápido: se ignora si quedó en las opciones
+fi
 
 PRE=()
 command -v gamemoderun >/dev/null && PRE+=(gamemoderun)
@@ -57,5 +61,5 @@ else
   "${PRE[@]}" "${MH[@]}" "$@"; st=$?
 fi
 # Análisis de la partida (registro de MangoHud) y ajuste para la próxima vez
-command -v fyah-analizar >/dev/null && [[ "${FYAH_ANALIZAR:-1}" == 1 ]] && (sleep 2; fyah-analizar --juego "$JUEGO") &
+command -v fyah-analizar >/dev/null && [[ "${FYAH_ANALIZAR:-1}" == 1 ]] && (sleep 2; fyah-analizar --juego "$JUEGO" --silencioso >/dev/null 2>&1) &
 exit $st

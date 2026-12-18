@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""FyahOS — pone «fyah-juego %command%» en las opciones de lanzamiento de todos los juegos de Steam.
+
+Así cada juego se abre con los ajustes de FyahOS (FPS, FSR, GameMode, NTSYNC, panel Meta+G)
+sin que el usuario tenga que escribir nada. Se ejecuta solo al abrir Steam (lanzador
+/usr/local/bin/steam) y al iniciar sesión. Steam reescribe su configuración al cerrarse, así
+que solo se toca cuando Steam no está abierto.
+
+  fyah-steam-opciones            aplica a todos los juegos instalados
+  fyah-steam-opciones --quitar   deja las opciones como estaban antes de FyahOS
+Para desactivarlo: crea el archivo ~/.config/fyahos/steam-manual
+"""
+import glob
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+STEAM_DIRS = [HOME / ".local/share/Steam", HOME / ".steam/steam", HOME / ".steam/debian-installation"]
+MARCA = "fyah-juego"
+# Herramientas de Steam que no son juegos (Proton, runtimes, redistribuibles)
+NO_JUEGO = re.compile(r"proton|steam linux runtime|steamworks|steamvr|redistributable|soldier|sniper|scout", re.I)
+
+
+# ---------- lectura/escritura mínima de VDF (formato de texto de Steam) ----------
+def _tokens(text):
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c.isspace():
+            i += 1
+        elif c == "/" and text.startswith("//", i):
+            i = text.find("\n", i)
+            i = n if i < 0 else i
+        elif c in "{}":
+            yield c
+            i += 1
+        elif c == '"':
+            j, out = i + 1, []
+            while j < n and text[j] != '"':
+                if text[j] == "\\" and j + 1 < n:
+                    out.append({"n": "\n", "t": "\t", "\\": "\\", '"': '"'}.get(text[j + 1], "\\" + text[j + 1]))
+                    j += 2
+                else:
+                    out.append(text[j])
+                    j += 1
+            yield ("s", "".join(out))
+            i = j + 1
+        else:
+            j = i
+            while j < n and not text[j].isspace() and text[j] not in '{}"':
+                j += 1
+            yield ("s", text[i:j])
+            i = j
+
+
+def vdf_load(text):
+    toks = _tokens(text)
+    root = {}
+    stack = [root]
+    key = None
+    for t in toks:
+        if t == "{":
+            d = {}
+            stack[-1][key] = d
+            stack.append(d)
+            key = None
+        elif t == "}":
+            stack.pop()
+        elif key is None:
+            key = t[1]
+        else:
+            stack[-1][key] = t[1]
+            key = None
+    return root
+
+
+def _esc(s):
+    return s.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def vdf_dump(d, lvl=0):
+    out = []
+    tab = "\t" * lvl
+    for k, v in d.items():
+        if isinstance(v, dict):
+            out.append(f'{tab}"{_esc(k)}"\n{tab}{{\n{vdf_dump(v, lvl + 1)}{tab}}}\n')
+        else:
+            out.append(f'{tab}"{_esc(k)}"\t\t"{_esc(v)}"\n')
+    return "".join(out)
+
+
+def ci(d, key):
+    """Devuelve (o crea) la subclave sin distinguir mayúsculas."""
+    for k in d:
+        if k.lower() == key.lower() and isinstance(d[k], dict):
+            return d[k]
+    d[key] = {}
+    return d[key]
+
+
+# ---------- juegos instalados ----------
+def steam_root():
+    for d in STEAM_DIRS:
+        if (d / "steamapps").is_dir() or (d / "userdata").is_dir():
+            return d.resolve()
+    return None
+
+
+def juegos_instalados(root):
+    libs = {root}
+    lf = root / "steamapps/libraryfolders.vdf"
+    if lf.exists():
+        try:
+            data = vdf_load(lf.read_text(errors="replace"))
+            for v in next(iter(data.values()), {}).values():
+                if isinstance(v, dict) and v.get("path"):
+                    libs.add(Path(v["path"]))
+        except Exception:
+            pass
+    ids = set()
+    for lib in libs:
+        for acf in glob.glob(str(lib / "steamapps/appmanifest_*.acf")):
+            try:
+                st = next(iter(vdf_load(Path(acf).read_text(errors="replace")).values()), {})
+            except Exception:
+                continue
+            if st.get("appid") and not NO_JUEGO.search(st.get("name", "")) and st["appid"] not in ("228980",):
+                ids.add(st["appid"])
+    return ids
+
+
+def nueva_opcion(actual):
+    a = actual.strip()
+    if MARCA in a:
+        return actual
+    if not a:
+        return f"{MARCA} %command%"
+    if "%command%" in a:
+        return a.replace("%command%", f"{MARCA} %command%", 1)
+    return f"{MARCA} %command% {a}"  # solo eran argumentos del juego
+
+
+def quitar_opcion(actual):
+    a = actual.replace(f"{MARCA} %command%", "%command%").strip()
+    return "" if a == "%command%" else a
+
+
+def steam_abierto():
+    return subprocess.run(["pgrep", "-x", "steam"], stdout=subprocess.DEVNULL).returncode == 0
+
+
+def main():
+    quitar = "--quitar" in sys.argv
+    if (HOME / ".config/fyahos/steam-manual").exists() and not quitar:
+        return 0
+    if not shutil.which(MARCA) and not quitar:
+        return 0
+    root = steam_root()
+    if root is None:
+        return 0
+    if steam_abierto():
+        print("Steam está abierto: se aplicará la próxima vez que se abra.")
+        return 0
+    juegos = juegos_instalados(root)
+    total = 0
+    for cfg in glob.glob(str(root / "userdata/*/config/localconfig.vdf")):
+        p = Path(cfg)
+        try:
+            data = vdf_load(p.read_text(errors="replace"))
+        except Exception as e:
+            print(f"No se pudo leer {p}: {e}")
+            continue
+        store = next(iter(data.values()), None)
+        if not isinstance(store, dict):
+            continue
+        apps = ci(ci(ci(ci(store, "Software"), "Valve"), "Steam"), "apps")
+        cambios = 0
+        for appid in sorted(juegos | (set() if not quitar else set(apps))):
+            app = apps.setdefault(appid, {})
+            if not isinstance(app, dict):
+                continue
+            antes = app.get("LaunchOptions", "")
+            despues = quitar_opcion(antes) if quitar else nueva_opcion(antes)
+            if despues != antes:
+                app["LaunchOptions"] = despues
+                cambios += 1
+        if cambios:
+            shutil.copy2(p, p.with_suffix(".vdf.fyahos-copia"))
+            tmp = p.with_suffix(".vdf.tmp")
+            tmp.write_text(vdf_dump(data))
+            os.replace(tmp, p)
+            total += cambios
+    print(f"FyahOS: opciones de lanzamiento actualizadas en {total} juego(s) de Steam.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
