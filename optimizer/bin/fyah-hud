@@ -45,7 +45,8 @@ fps=0
   case "$mode" in
     oculto)   echo "no_display" ;;
     compacto) echo "hud_compact"; echo "fps"; echo "frametime=0"; echo "fps_only" ;;
-    completo) echo "fps"; echo "frame_timing"; echo "cpu_stats"; echo "cpu_temp"; echo "gpu_stats"
+    completo) echo "fps"; echo "frame_timing"; echo "cpu_stats"; echo "cpu_temp"; echo "cpu_mhz"; echo "gpu_stats"
+              echo "gpu_core_clock"; echo "throttling_status"
               echo "gpu_temp"; echo "ram"; echo "vram"; echo "battery"; echo "gamemode" ;;
   esac
 } > "$CFG.tmp" && mv "$CFG.tmp" "$CFG"
