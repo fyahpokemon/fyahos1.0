@@ -89,7 +89,7 @@ def analyze(rows: list[dict]) -> dict:
     if lim and abs(med - lim) <= 2 and (g_all is None or g_all < 70):
         res["causa"] = "limitado"
         res["limite"] = lim
-        res["consejos"] += [f"El juego va clavado en el límite de {lim} FPS y la gráfica tiene margen de sobra."]
+        res["consejos"] += [f"El juego va clavado en el límite de {lim} FPS y la gráfica tiene margen de sobra.", "Puedes subir el límite en FyahOS Optimizer → Juegos."]
         return res
     # Sincronización vertical clásica: los FPS se pegan a 1/2 o 1/3 del refresco (30/20 en 60 Hz)
     # con la gráfica desocupada. No falta potencia: el juego espera al monitor.
@@ -168,25 +168,19 @@ def tune(res: dict, game: str):
     fps_lim = int(cur.get("fps", prof.get("fps", 60)) or 60)
     cambios = []
     gs = cur.get("gamescope", "0")
-    objetivo = int(prof.get("fps", 60) or 60)
-    if res["causa"] == "limitado" and fps_lim < objetivo:
-        fps_lim = 45 if fps_lim < 45 and objetivo > 45 else objetivo
-        cambios.append(f"límite subido a {fps_lim} FPS (la gráfica iba sobrada)")
     if res["causa"] == "gpu" and escala > SCALES[-1] and prof.get("dx", "vulkan") == "vulkan":
         escala = next(s for s in SCALES if s < escala)
         gs = "1"
         cambios.append(f"resolución de renderizado al {escala} % con FSR")
-    # Solo se baja el límite cuando la gráfica o la temperatura de verdad no dan más
-    if res["causa"] in ("gpu", "temperatura") and res["fps_mediana"] < fps_lim * 0.8:
-        nuevo = 30 if res["fps_mediana"] < 45 else 45
-        if nuevo < fps_lim:
-            fps_lim = nuevo
-            cambios.append(f"límite de {fps_lim} FPS (estable en lugar de subir y bajar)")
+    # El límite de FPS no se toca nunca automáticamente: lo decide el usuario en el Optimizer.
+    if res["causa"] in ("gpu", "temperatura", "cpu") and res["fps_mediana"] < fps_lim * 0.8:
+        res["consejos"].append(f"Si prefieres una imagen más estable, baja el límite de FPS en FyahOS Optimizer "
+                               f"(p. ej. a {30 if res['fps_mediana'] < 45 else 45}).")
     if res["causa"] == "estable" and res["fps_1"] > fps_lim * 0.95 and escala < 100:
         escala = next(s for s in reversed(SCALES) if s > escala)
         cambios.append(f"va sobrado: resolución de renderizado al {escala} %")
     if cambios:
-        conf.write_text(f"# Ajustado por fyah-analizar tras la última partida\nescala={escala}\nfps={fps_lim}\ngamescope={gs}\n")
+        conf.write_text(f"# Ajustado por fyah-analizar tras la última partida\nescala={escala}\ngamescope={gs}\n")
     return cambios
 
 

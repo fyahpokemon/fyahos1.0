@@ -20,7 +20,9 @@ escala=100; fps=0; ancho=1920; alto=1080; hz=60; dx=vulkan; nitidez=2; gamescope
 [[ -r /etc/fyahos/game-profile ]] && . /etc/fyahos/game-profile
 # Ajustes propios de este juego (los afina fyah-analizar tras cada partida)
 JUEGO="${SteamAppId:-${SteamGameId:-$(basename "${!#}" | tr -c 'A-Za-z0-9._-' '_')}}"
+fps_optimizer="$fps"
 [[ -r "$HOME/.config/fyahos/juegos/$JUEGO.conf" ]] && . "$HOME/.config/fyahos/juegos/$JUEGO.conf"
+fps="$fps_optimizer"   # el límite de FPS es siempre el que el usuario eligió en el Optimizer
 escala="${FYAH_ESCALA:-$escala}"; fps="${FYAH_FPS:-$fps}"; gamescope="${FYAH_GAMESCOPE:-$gamescope}"
 # gamescope dentro del escritorio puede dar problemas de ratón/teclado/mando en algunos juegos:
 # solo se usa cuando hace falta de verdad (fyah-analizar lo activa si la gráfica va al límite)
