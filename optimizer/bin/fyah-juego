@@ -16,12 +16,16 @@ set -u
 [[ $# -ge 1 ]] || { echo "Uso: fyah-juego COMANDO_DEL_JUEGO..."; exit 1; }
 
 # Valores por defecto (por si el Optimizer aún no se ha ejecutado)
-escala=100; fps=0; ancho=1920; alto=1080; hz=60; dx=vulkan; nitidez=2
+escala=100; fps=0; ancho=1920; alto=1080; hz=60; dx=vulkan; nitidez=2; gamescope=0
 [[ -r /etc/fyahos/game-profile ]] && . /etc/fyahos/game-profile
 # Ajustes propios de este juego (los afina fyah-analizar tras cada partida)
 JUEGO="${SteamAppId:-${SteamGameId:-$(basename "${!#}" | tr -c 'A-Za-z0-9._-' '_')}}"
 [[ -r "$HOME/.config/fyahos/juegos/$JUEGO.conf" ]] && . "$HOME/.config/fyahos/juegos/$JUEGO.conf"
-escala="${FYAH_ESCALA:-$escala}"; fps="${FYAH_FPS:-$fps}"
+escala="${FYAH_ESCALA:-$escala}"; fps="${FYAH_FPS:-$fps}"; gamescope="${FYAH_GAMESCOPE:-$gamescope}"
+# gamescope dentro del escritorio puede dar problemas de ratón/teclado/mando en algunos juegos:
+# solo se usa cuando hace falta de verdad (fyah-analizar lo activa si la gráfica va al límite)
+[[ -n "${FYAH_ESCALA:-}" ]] && gamescope=1
+[[ "$gamescope" == 1 ]] || escala=100
 
 # --- Panel de rendimiento (Meta+G) y límite de FPS: los gestiona MangoHud con la configuración de fyah-hud
 command -v fyah-hud >/dev/null && fyah-hud --ensure
@@ -59,7 +63,7 @@ fi
 # --- Resolución reducida + FSR con gamescope
 if [[ "$escala" -lt 100 ]] && command -v gamescope >/dev/null && [[ -z "${GAMESCOPE_WAYLAND_DISPLAY:-}" ]]; then
   rw=$(( ancho * escala / 100 / 2 * 2 )); rh=$(( alto * escala / 100 / 2 * 2 ))
-  GS=(gamescope -w "$rw" -h "$rh" -W "$ancho" -H "$alto" -F fsr --fsr-sharpness "$nitidez" -f)
+  GS=(gamescope -w "$rw" -h "$rh" -W "$ancho" -H "$alto" -F fsr --fsr-sharpness "$nitidez" -f --force-grab-cursor)
   # Sin "-r": el limitador de gamescope en modo ventana alterna 1 y 2 refrescos (tirones);
   # el límite lo aplican DXVK/MangoHud, que reparten los fotogramas de forma uniforme.
   echo "FyahOS: $rw x $rh → $ancho x $alto con FSR, ${fps/#0/sin límite} FPS" >&2

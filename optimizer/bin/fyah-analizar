@@ -49,6 +49,27 @@ def avg(rows, key):
     return statistics.fmean(vals) if vals else None
 
 
+def _leer(path):
+    d = {}
+    try:
+        for line in Path(path).read_text().splitlines():
+            if "=" in line and not line.startswith("#"):
+                k, v = line.split("=", 1)
+                d[k.strip()] = v.strip()
+    except OSError:
+        pass
+    return d
+
+
+def _limite_actual(game):
+    prof = _leer("/etc/fyahos/game-profile")
+    cur = _leer(GAMEDIR / f"{game}.conf") if game else {}
+    try:
+        return int(cur.get("fps", prof.get("fps", 0)) or 0)
+    except ValueError:
+        return 0
+
+
 def analyze(rows: list[dict]) -> dict:
     rows = [r for r in rows if r.get("fps", 0) > 0]
     if len(rows) < 20:
@@ -62,6 +83,14 @@ def analyze(rows: list[dict]) -> dict:
     normal = [r for r in rows if r["fps"] >= med * 0.85]
     res = {"ok": True, "muestras": len(rows), "fps_medio": statistics.fmean(fps), "fps_mediana": med,
            "fps_1": p1, "pct_caidas": 100 * len(low) / len(rows), "causa": "estable", "consejos": []}
+    # ¿Va pegado al límite de FPS con la gráfica sobrada? Entonces el freno es el propio límite.
+    lim = _limite_actual(getattr(analyze, "juego", None))
+    g_all = avg(rows, "gpu_load")
+    if lim and abs(med - lim) <= 2 and (g_all is None or g_all < 70):
+        res["causa"] = "limitado"
+        res["limite"] = lim
+        res["consejos"] += [f"El juego va clavado en el límite de {lim} FPS y la gráfica tiene margen de sobra."]
+        return res
     # Sincronización vertical clásica: los FPS se pegan a 1/2 o 1/3 del refresco (30/20 en 60 Hz)
     # con la gráfica desocupada. No falta potencia: el juego espera al monitor.
     hz = 60
@@ -138,10 +167,17 @@ def tune(res: dict, game: str):
     escala = int(cur.get("escala", prof.get("escala", 100)))
     fps_lim = int(cur.get("fps", prof.get("fps", 60)) or 60)
     cambios = []
+    gs = cur.get("gamescope", "0")
+    objetivo = int(prof.get("fps", 60) or 60)
+    if res["causa"] == "limitado" and fps_lim < objetivo:
+        fps_lim = 45 if fps_lim < 45 and objetivo > 45 else objetivo
+        cambios.append(f"límite subido a {fps_lim} FPS (la gráfica iba sobrada)")
     if res["causa"] == "gpu" and escala > SCALES[-1] and prof.get("dx", "vulkan") == "vulkan":
         escala = next(s for s in SCALES if s < escala)
-        cambios.append(f"resolución de renderizado al {escala} %")
-    if res["causa"] in ("gpu", "cpu", "temperatura") and res["fps_mediana"] < fps_lim * 0.8:
+        gs = "1"
+        cambios.append(f"resolución de renderizado al {escala} % con FSR")
+    # Solo se baja el límite cuando la gráfica o la temperatura de verdad no dan más
+    if res["causa"] in ("gpu", "temperatura") and res["fps_mediana"] < fps_lim * 0.8:
         nuevo = 30 if res["fps_mediana"] < 45 else 45
         if nuevo < fps_lim:
             fps_lim = nuevo
@@ -150,14 +186,14 @@ def tune(res: dict, game: str):
         escala = next(s for s in reversed(SCALES) if s > escala)
         cambios.append(f"va sobrado: resolución de renderizado al {escala} %")
     if cambios:
-        conf.write_text(f"# Ajustado por fyah-analizar tras la última partida\nescala={escala}\nfps={fps_lim}\n")
+        conf.write_text(f"# Ajustado por fyah-analizar tras la última partida\nescala={escala}\nfps={fps_lim}\ngamescope={gs}\n")
     return cambios
 
 
 def report(res: dict, cambios: list[str]) -> str:
     if not res["ok"]:
         return res["motivo"]
-    nombres = {"estable": "Partida estable", "vsync": "FPS frenados por la sincronización vertical", "gpu": "Caídas por la gráfica", "cpu": "Caídas por el procesador",
+    nombres = {"limitado": "Frenado por el límite de FPS", "estable": "Partida estable", "vsync": "FPS frenados por la sincronización vertical", "gpu": "Caídas por la gráfica", "cpu": "Caídas por el procesador",
                "temperatura": "Caídas por temperatura", "memoria": "Caídas por falta de memoria",
                "shaders": "Tirones de compilación de shaders"}
     t = [nombres[res["causa"]],
@@ -191,6 +227,7 @@ def main():
                 os.remove(old)
             except OSError:
                 pass
+    analyze.juego = a.juego
     res = analyze(read_log(path))
     cambios = tune(res, a.juego) if (a.juego and res["ok"]) else []
     txt = report(res, cambios)
