@@ -12,14 +12,18 @@ mkdir -p "$(dirname "$CFG")" "$(dirname "$STATE")" "$HOME/.local/share/fyahos/re
 cur=$(cat "$STATE" 2>/dev/null || echo oculto)
 
 case "${1:-}" in
-  --ensure) [[ -f "$CFG" ]] && exit 0; mode="$cur" ;;
+  --ensure) mode="$cur" ;;   # se reescribe siempre: así nunca queda un límite de FPS antiguo
   oculto|compacto|completo) mode="$1" ;;
   "") case "$cur" in oculto) mode=compacto ;; compacto) mode=completo ;; *) mode=oculto ;; esac ;;
   *) echo "Uso: fyah-hud [oculto|compacto|completo]"; exit 1 ;;
 esac
 
+# Límite de FPS: el del juego que se está lanzando (fyah-juego lo pasa en FYAH_HUD_FPS)
+# o, si no, el del perfil del Optimizer
 fps=0
 [[ -r /etc/fyahos/game-profile ]] && fps=$(sed -n 's/^fps=//p' /etc/fyahos/game-profile)
+[[ -n "${FYAH_HUD_FPS:-}" ]] && fps="$FYAH_HUD_FPS"
+[[ -z "${FYAH_HUD_FPS:-}" && -r "$HOME/.config/fyahos/ultimo-fps" ]] && fps=$(cat "$HOME/.config/fyahos/ultimo-fps")
 
 {
   echo "# FyahOS — panel de rendimiento (modo: $mode). Lo reescribe fyah-hud (Meta+G)."
@@ -51,6 +55,7 @@ fps=0
   esac
 } > "$CFG.tmp" && mv "$CFG.tmp" "$CFG"
 echo "$mode" > "$STATE"
+[[ -n "${FYAH_HUD_FPS:-}" ]] && echo "$FYAH_HUD_FPS" > "$HOME/.config/fyahos/ultimo-fps"
 
 [[ "${1:-}" == --ensure ]] && exit 0
 # Aviso breve (en pantalla completa Plasma lo silencia para no molestar)

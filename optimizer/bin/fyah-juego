@@ -28,7 +28,7 @@ escala="${FYAH_ESCALA:-$escala}"; fps="${FYAH_FPS:-$fps}"; gamescope="${FYAH_GAM
 [[ "$gamescope" == 1 ]] || escala=100
 
 # --- Panel de rendimiento (Meta+G) y límite de FPS: los gestiona MangoHud con la configuración de fyah-hud
-command -v fyah-hud >/dev/null && fyah-hud --ensure
+command -v fyah-hud >/dev/null && FYAH_HUD_FPS="$fps" fyah-hud --ensure
 # Límite de FPS de este juego también para juegos Vulkan/DXVK sin gamescope
 [[ "$fps" != 0 ]] && export DXVK_FRAME_RATE="$fps"
 export mesa_glthread=true __GL_THREADED_OPTIMIZATIONS=1      # OpenGL en varios hilos
