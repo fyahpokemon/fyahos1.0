@@ -1,0 +1,11 @@
+#!/bin/sh
+# FyahOS: exprime la tarjeta de red cableada $1 (lo llama udev). Si algo no se admite, se ignora.
+dev="$1"; command -v ethtool >/dev/null || exit 0
+# Colas al máximo que admita la tarjeta: sin pérdidas de paquetes a 1 Gb/s o más
+max=$(ethtool -g "$dev" 2>/dev/null | sed -n '/^Pre-set maximums/,/^Current/p')
+rx=$(echo "$max" | awk '/^RX:/{print $2; exit}'); tx=$(echo "$max" | awk '/^TX:/{print $2; exit}')
+case "$rx" in ''|*[!0-9]*) ;; *) ethtool -G "$dev" rx "$rx" 2>/dev/null ;; esac
+case "$tx" in ''|*[!0-9]*) ;; *) ethtool -G "$dev" tx "$tx" 2>/dev/null ;; esac
+# Energy-Efficient Ethernet fuera: evita micro-cortes y latencia al "despertar" el enlace
+ethtool --set-eee "$dev" eee off 2>/dev/null
+exit 0

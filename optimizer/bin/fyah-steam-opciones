@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """FyahOS — pone «fyah-juego %command%» en las opciones de lanzamiento de todos los juegos de Steam.
 
+También acelera las descargas de Steam (steam_dev.cfg).
 Así cada juego se abre con los ajustes de FyahOS (FPS, FSR, GameMode, NTSYNC, panel Meta+G)
 sin que el usuario tenga que escribir nada. Se ejecuta solo al abrir Steam (lanzador
 /usr/local/bin/steam) y al iniciar sesión. Steam reescribe su configuración al cerrarse, así
@@ -149,6 +150,30 @@ def quitar_opcion(actual):
     return "" if a == "%command%" else a
 
 
+STEAM_DEV = {
+    # HTTP/2 en Linux hace que Steam descargue mucho más lento de lo que da la línea
+    "@nClientDownloadEnableHTTP2PlatformLinux": "0",
+    # abre conexiones nuevas en cuanto ayudan a subir la velocidad (aprovecha fibra rápida)
+    "@fDownloadRateImprovementToAddAnotherConnection": "1.0",
+}
+
+
+def descargas_rapidas(root):
+    """Descargas de Steam a toda la velocidad de la línea (steam_dev.cfg, se lee al abrir Steam)."""
+    cfg = root / "steam_dev.cfg"
+    try:
+        lineas = cfg.read_text().splitlines() if cfg.exists() else []
+    except OSError:
+        return
+    claves = {l.split()[0] for l in lineas if l.strip()}
+    nuevas = [f"{k} {v}" for k, v in STEAM_DEV.items() if k not in claves]
+    if nuevas:
+        try:
+            cfg.write_text("\n".join(lineas + nuevas) + "\n")
+        except OSError:
+            pass
+
+
 def steam_abierto():
     return subprocess.run(["pgrep", "-x", "steam"], stdout=subprocess.DEVNULL).returncode == 0
 
@@ -162,6 +187,7 @@ def main():
     root = steam_root()
     if root is None:
         return 0
+    descargas_rapidas(root)
     if steam_abierto():
         print("Steam está abierto: se aplicará la próxima vez que se abra.")
         return 0

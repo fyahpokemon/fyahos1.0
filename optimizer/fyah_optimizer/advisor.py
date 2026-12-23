@@ -263,7 +263,7 @@ def build_plan(hw: Hardware, profile: str = "equilibrado") -> Plan:
                  "y se reescalan con FSR.") if upscale else "Tu GPU puede con la resolución nativa: no hace falta reescalar."),
         Setting("network", "Red", "Control de congestión TCP", "bbr",
                 [("bbr", "BBR (menor latencia)"), ("cubic", "Cubic (por defecto)")],
-                "BBR reduce el ping y las caídas de velocidad en descargas de Steam y partidas online."),
+                "BBR exprime toda la banda ancha (descargas a la velocidad máxima de la línea) y mantiene el ping bajo aunque haya otra descarga. FyahOS además amplía los búferes de red, quita el ahorro de energía del Wi-Fi y acelera las descargas de Steam."),
         Setting("mitigations", "Avanzado", "Mitigaciones de seguridad de CPU", "on",
                 [("on", "Activadas (seguro)"), ("off", "Desactivadas (+rendimiento, -seguridad)")],
                 "Desactivarlas da un 2-10% más en CPUs antiguas, pero expone el equipo a Spectre/Meltdown. No recomendado.",

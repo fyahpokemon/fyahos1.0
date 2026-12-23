@@ -1,0 +1,2 @@
+# FyahOS: al conectar una tarjeta de red cableada, colas de recepción/envío al máximo y sin Energy-Efficient Ethernet
+ACTION=="add", SUBSYSTEM=="net", KERNEL=="en*|eth*", RUN+="/usr/lib/fyahos/red-nic %k"

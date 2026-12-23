@@ -115,6 +115,8 @@ def apply(values: dict[str, str], launch_options: str = "", root: str = "/", dry
         sysctl.append("kernel.split_lock_mitigate = 0")
     if v.get("network", "bbr") == "bbr":
         sysctl += ["net.core.default_qdisc = fq", "net.ipv4.tcp_congestion_control = bbr"]
+    else:
+        sysctl += ["net.core.default_qdisc = fq_codel", "net.ipv4.tcp_congestion_control = cubic"]
     _write(R(SYSCTL), "\n".join(sysctl) + "\n", log)
 
     # zram
