@@ -15,12 +15,12 @@ curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/main" | tar -xz 
 SRC=$(find "$TMP" -mindepth 1 -maxdepth 1 -type d | head -1)
 
 paso "Paquetes necesarios"
-apt-get install -y -q ethtool >/dev/null 2>&1 || echo "  (ethtool no disponible; se sigue sin él)"
+apt-get install -y -q ethtool python3-dbus libnotify-bin >/dev/null 2>&1 || echo "  (ethtool no disponible; se sigue sin él)"
 
 paso "Archivos del sistema (red, servicios, instalador con doble clic, prioridades)"
 find "$SRC/system/overlay" -name '.gitkeep' -delete 2>/dev/null
 cp -a "$SRC/system/overlay/." /
-chmod 755 /usr/bin/fyah-run-exe /usr/bin/fyah-instalar /usr/bin/fyah-volumen /usr/local/bin/steam /usr/lib/fyahos/red-nic 2>/dev/null
+chmod 755 /usr/bin/fyah-run-exe /usr/bin/fyah-instalar /usr/bin/fyah-volumen /usr/bin/fyah-bluetooth-rapido /usr/local/bin/steam /usr/lib/fyahos/red-nic 2>/dev/null
 if [[ -f /usr/share/applications/steam.desktop ]]; then
   mkdir -p /usr/local/share/applications
   sed -E 's#^Exec=(/usr/games/|/usr/bin/)?steam#Exec=/usr/local/bin/steam#' /usr/share/applications/steam.desktop \
@@ -45,7 +45,7 @@ paso "Activando servicios y ajustes"
 systemctl daemon-reload
 systemctl enable fyahos-x11-unix.service fyahos-cpu-profile.service >/dev/null 2>&1 || true
 systemctl start fyahos-x11-unix.service >/dev/null 2>&1 || true
-systemctl --global enable fyahos-steam-opciones.service fyahos-volumen.service >/dev/null 2>&1 || true
+systemctl --global enable fyahos-steam-opciones.service fyahos-volumen.service fyahos-bluetooth-rapido.service >/dev/null 2>&1 || true
 modprobe tcp_bbr 2>/dev/null; modprobe ntsync 2>/dev/null
 sysctl --system >/dev/null 2>&1
 udevadm control --reload 2>/dev/null; udevadm trigger --subsystem-match=net --action=add 2>/dev/null

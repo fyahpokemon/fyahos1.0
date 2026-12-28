@@ -1,0 +1,12 @@
+[Unit]
+Description=FyahOS: emparejamiento rápido Bluetooth (como Windows 11)
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/fyah-bluetooth-rapido
+Restart=on-failure
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=default.target

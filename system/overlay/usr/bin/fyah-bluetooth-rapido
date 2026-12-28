@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""FyahOS — emparejamiento rápido Bluetooth (como «Swift Pair» de Windows 11).
+
+Cuando acercas un teclado, ratón, mando o auriculares en modo emparejamiento, aparece un aviso
+«¿Conectar?». Un clic lo empareja, lo marca de confianza (se reconecta solo en adelante) y lo conecta.
+Si el dispositivo pide un código, el asistente de Bluetooth de Plasma lo muestra.
+
+Para no restar rendimiento ni calidad de audio, solo busca en ráfagas cortas y nunca:
+  · mientras juegas (GameMode activo),
+  · mientras hay unos auriculares/altavoces Bluetooth sonando,
+  · con el Bluetooth apagado.
+Para desactivarlo: crea el archivo ~/.config/fyahos/bluetooth-rapido-no
+"""
+import os
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+try:
+    import dbus
+except ImportError:
+    sys.exit(0)
+
+BUSCAR_S = 8          # segundos de búsqueda en cada ráfaga
+PAUSA_S = 30          # segundos entre ráfagas
+RSSI_MIN = -70        # solo dispositivos cercanos (como Windows)
+TIPOS = ("input-", "audio-")  # teclados, ratones, mandos, tabletas, auriculares, altavoces
+NOMBRES = {"input-keyboard": "teclado", "input-mouse": "ratón", "input-gaming": "mando",
+           "input-tablet": "tableta", "audio-headset": "auriculares", "audio-headphones": "auriculares",
+           "audio-card": "altavoz"}
+AUDIO_UUID = "0000110b-0000-1000-8000-00805f9b34fb"  # A2DP (reproducción de audio)
+NO = Path.home() / ".config/fyahos/bluetooth-rapido-no"
+
+bus = dbus.SystemBus()
+avisados = {}  # dirección -> momento del aviso
+ocupados = set()
+
+
+def objetos():
+    om = dbus.Interface(bus.get_object("org.bluez", "/"), "org.freedesktop.DBus.ObjectManager")
+    return om.GetManagedObjects()
+
+
+def adaptador(objs):
+    for path, ifs in objs.items():
+        a = ifs.get("org.bluez.Adapter1")
+        if a and a.get("Powered"):
+            return path
+    return None
+
+
+def jugando():
+    try:
+        r = subprocess.run(["gamemoded", "-s"], capture_output=True, text=True, timeout=3)
+        return "is active" in r.stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def audio_sonando(objs):
+    for ifs in objs.values():
+        d = ifs.get("org.bluez.Device1")
+        if d and d.get("Connected") and AUDIO_UUID in [str(u) for u in d.get("UUIDs", [])]:
+            return True
+    return False
+
+
+def notificar(titulo, texto, icono, accion=None):
+    cmd = ["notify-send", "-a", "Bluetooth", "-i", icono, "-u", "normal"]
+    if accion:
+        cmd += ["-A", accion, "-t", "20000"]
+    try:
+        r = subprocess.run(cmd + [titulo, texto], capture_output=True, text=True, timeout=30)
+        return r.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def emparejar(path, nombre, icono):
+    try:
+        dev = bus.get_object("org.bluez", path)
+        d = dbus.Interface(dev, "org.bluez.Device1")
+        props = dbus.Interface(dev, "org.freedesktop.DBus.Properties")
+        if not props.Get("org.bluez.Device1", "Paired"):
+            d.Pair(timeout=90)
+        props.Set("org.bluez.Device1", "Trusted", dbus.Boolean(True))
+        try:
+            d.Connect(timeout=30)
+        except dbus.DBusException:
+            pass  # algunos teclados se conectan solos tras emparejar
+        notificar(f"{nombre} conectado", "Listo para usar. Se conectará solo a partir de ahora.", icono)
+    except dbus.DBusException as e:
+        notificar(f"No se pudo conectar {nombre}",
+                  "Comprueba que sigue en modo emparejamiento y vuelve a intentarlo "
+                  f"desde el icono de Bluetooth.\n({e.get_dbus_name() or e})", "dialog-warning")
+
+
+def ofrecer(path, nombre, icono):
+    try:
+        tipo = NOMBRES.get(icono, "dispositivo")
+        r = notificar("Nuevo dispositivo Bluetooth", f"{nombre} ({tipo}) está listo para emparejar.",
+                      icono, accion="conectar=Conectar")
+        if r == "conectar":
+            emparejar(path, nombre, icono)
+    finally:
+        ocupados.discard(path)
+
+
+def ronda():
+    objs = objetos()
+    ad = adaptador(objs)
+    if not ad or jugando() or audio_sonando(objs):
+        return
+    a = dbus.Interface(bus.get_object("org.bluez", ad), "org.bluez.Adapter1")
+    try:
+        a.SetDiscoveryFilter({"Transport": "auto", "RSSI": dbus.Int16(RSSI_MIN), "DuplicateData": False})
+        a.StartDiscovery()
+    except dbus.DBusException:
+        return  # ya hay una búsqueda (p. ej. el asistente de Plasma abierto): no molestar
+    try:
+        time.sleep(BUSCAR_S)
+        vistos = objetos()  # antes de parar: al parar la búsqueda BlueZ borra la intensidad (RSSI)
+    finally:
+        try:
+            a.StopDiscovery()
+        except dbus.DBusException:
+            pass
+    ahora = time.time()
+    for path, ifs in vistos.items():
+        d = ifs.get("org.bluez.Device1")
+        if not d or d.get("Paired") or "RSSI" not in d or not str(path).startswith(str(ad)):
+            continue
+        icono, nombre = str(d.get("Icon", "")), str(d.get("Name", "") or "")
+        if not nombre or not icono.startswith(TIPOS) or int(d["RSSI"]) < RSSI_MIN:
+            continue
+        addr = str(d.get("Address"))
+        if ahora - avisados.get(addr, 0) < 600 or path in ocupados:  # un aviso cada 10 min como mucho
+            continue
+        avisados[addr] = ahora
+        ocupados.add(path)
+        threading.Thread(target=ofrecer, args=(path, nombre, icono), daemon=True).start()
+
+
+def main():
+    while True:
+        if not NO.exists():
+            try:
+                ronda()
+            except dbus.DBusException:
+                pass  # bluetoothd reiniciándose o sin adaptador
+        time.sleep(PAUSA_S)
+
+
+if __name__ == "__main__":
+    main()
