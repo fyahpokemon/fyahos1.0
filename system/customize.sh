@@ -122,6 +122,7 @@ if [ -f /usr/share/applications/steam.desktop ]; then
   sed -E 's#^Exec=(/usr/games/|/usr/bin/)?steam#Exec=/usr/local/bin/steam#' /usr/share/applications/steam.desktop > /usr/local/share/applications/steam.desktop
 fi
 echo "$VERSION" > /etc/fyahos/version
+bash "$SRC/system/bluetooth.sh" || true   # Bluetooth para todo tipo de dispositivos
 chmod 755 /usr/bin/fyah-run-exe
 update-mime-database /usr/share/mime >/dev/null 2>&1 || true
 update-desktop-database -q /usr/share/applications || true

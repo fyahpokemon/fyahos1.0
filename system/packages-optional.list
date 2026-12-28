@@ -20,3 +20,9 @@ plasma-session-x11
 mesa-utils
 ttf-mscorefonts-installer
 ethtool
+bluez
+bluez-obexd
+bluedevil
+libspa-0.2-bluetooth
+pulseaudio-utils
+rfkill

@@ -1,0 +1,12 @@
+[Unit]
+Description=FyahOS: volumen de 2 en 2 y siempre par
+After=pipewire-pulse.service
+Wants=pipewire-pulse.service
+
+[Service]
+ExecStart=/usr/bin/fyah-volumen
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

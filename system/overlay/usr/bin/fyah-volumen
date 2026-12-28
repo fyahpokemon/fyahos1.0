@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# FyahOS — volumen de 2 en 2 y siempre en número par (servicio de usuario fyahos-volumen).
+# · Teclas de volumen y rueda del icono de sonido: pasos del 2 % (plasmaparc VolumeStep=2)
+# · Si el volumen queda impar (p. ej. al arrastrar la barra), se ajusta al par más cercano
+#   en la dirección del cambio.
+set -u
+KW=$(command -v kwriteconfig6) && KR=$(command -v kreadconfig6) && \
+  [[ "$($KR --file plasmaparc --group General --key VolumeStep)" == 2 ]] || \
+  { [[ -n "${KW:-}" ]] && $KW --file plasmaparc --group General --key VolumeStep 2; }
+command -v pactl >/dev/null || exit 0
+vol() { pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | grep -o '[0-9]*%' | head -1 | tr -d %; }
+prev=$(vol); prev=${prev:-0}
+par() {
+  local v; v=$(vol); [[ "$v" =~ ^[0-9]+$ ]] || return
+  if (( v % 2 )); then
+    if (( v > prev )); then v=$((v + 1)); else v=$((v - 1)); fi
+    pactl set-sink-volume @DEFAULT_SINK@ "${v}%"
+  fi
+  prev=$v
+}
+par
+pactl subscribe 2>/dev/null | while read -r ev; do
+  [[ "$ev" == *"'change' on sink #"* || "$ev" == *"'change' on server"* ]] && par
+done
