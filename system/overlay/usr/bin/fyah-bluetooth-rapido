@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
-"""FyahOS — emparejamiento rápido Bluetooth (como «Swift Pair» de Windows 11).
+"""FyahOS — Bluetooth como en Windows 11: reconexión automática y emparejamiento rápido.
 
+Reconexión: al iniciar sesión, al volver de suspensión y al encender el Bluetooth, los dispositivos
+ya vinculados que estén encendidos se conectan solos (durante unos minutos se reintenta, por si
+tardas en encenderlos). Todos los vinculados se marcan de confianza para que también puedan
+reconectarse ellos mismos cuando los enciendas más tarde.
+Para desactivar la reconexión: crea ~/.config/fyahos/bluetooth-reconectar-no
+
+Emparejamiento rápido («Swift Pair»):
 Cuando acercas un teclado, ratón, mando o auriculares en modo emparejamiento, aparece un aviso
 «¿Conectar?». Un clic lo empareja, lo marca de confianza (se reconecta solo en adelante) y lo conecta.
 Si el dispositivo pide un código, el asistente de Bluetooth de Plasma lo muestra.
@@ -32,6 +39,8 @@ NOMBRES = {"input-keyboard": "teclado", "input-mouse": "ratón", "input-gaming":
            "audio-card": "altavoz"}
 AUDIO_UUID = "0000110b-0000-1000-8000-00805f9b34fb"  # A2DP (reproducción de audio)
 NO = Path.home() / ".config/fyahos/bluetooth-rapido-no"
+NO_RECONECTAR = Path.home() / ".config/fyahos/bluetooth-reconectar-no"
+VENTANA_S = 300       # segundos de reintentos tras iniciar sesión / despertar / encender el Bluetooth
 
 bus = dbus.SystemBus()
 avisados = {}  # dirección -> momento del aviso
@@ -143,14 +152,54 @@ def ronda():
         threading.Thread(target=ofrecer, args=(path, nombre, icono), daemon=True).start()
 
 
-def main():
-    while True:
-        if not NO.exists():
+def conectar(path):
+    try:
+        dbus.Interface(bus.get_object("org.bluez", path), "org.bluez.Device1").Connect(timeout=20)
+    except dbus.DBusException:
+        pass  # apagado o fuera de alcance: se reintenta en la siguiente vuelta
+    finally:
+        ocupados.discard(path)
+
+
+def reconectar(objs, intentar):
+    """Marca de confianza los vinculados y, si toca, intenta conectar los que no lo están."""
+    for path, ifs in objs.items():
+        d = ifs.get("org.bluez.Device1")
+        if not d or not (d.get("Paired") or d.get("Bonded")) or d.get("Blocked"):
+            continue
+        if not d.get("Trusted"):
             try:
-                ronda()
+                dbus.Interface(bus.get_object("org.bluez", path), "org.freedesktop.DBus.Properties") \
+                    .Set("org.bluez.Device1", "Trusted", dbus.Boolean(True))
             except dbus.DBusException:
-                pass  # bluetoothd reiniciándose o sin adaptador
-        time.sleep(PAUSA_S)
+                pass
+        if intentar and not d.get("Connected") and path not in ocupados:
+            ocupados.add(path)
+            threading.Thread(target=conectar, args=(path,), daemon=True).start()
+
+
+def main():
+    desde = time.monotonic()            # inicio de la ventana de reconexión
+    encendido_antes = False
+    reloj = time.time()
+    while True:
+        try:
+            objs = objetos()
+            encendido = adaptador(objs) is not None
+            # tras suspender, el reloj real avanza mucho más que la pausa: nueva ventana de reconexión
+            if (encendido and not encendido_antes) or time.time() - reloj > PAUSA_S * 3:
+                desde = time.monotonic()
+            encendido_antes = encendido
+            reloj = time.time()
+            en_ventana = time.monotonic() - desde < VENTANA_S
+            if encendido and not NO_RECONECTAR.exists():
+                reconectar(objs, intentar=en_ventana)
+            # la búsqueda de dispositivos nuevos espera a que acabe la reconexión (no compiten por la radio)
+            if encendido and not en_ventana and not NO.exists():
+                ronda()
+        except dbus.DBusException:
+            pass  # bluetoothd reiniciándose o sin adaptador
+        time.sleep(PAUSA_S if time.monotonic() - desde > VENTANA_S else 10)
 
 
 if __name__ == "__main__":
