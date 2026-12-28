@@ -30,3 +30,6 @@ python3-dbus
 libldacbt-enc2
 libldacbt-abr2
 libfreeaptx0
+libpam-kwallet5
+libpam-kwallet6
+kwalletmanager
