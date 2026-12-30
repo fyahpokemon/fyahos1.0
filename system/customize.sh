@@ -123,6 +123,7 @@ if [ -f /usr/share/applications/steam.desktop ]; then
 fi
 echo "$VERSION" > /etc/fyahos/version
 bash "$SRC/system/bluetooth.sh" || true   # Bluetooth para todo tipo de dispositivos
+FYAHOS_SIN_UPDATE_GRUB=1 bash "$SRC/system/arranque-limpio.sh" || true   # sin menú de GRUB (Calamares genera grub.cfg)
 chmod 755 /usr/bin/fyah-run-exe
 update-mime-database /usr/share/mime >/dev/null 2>&1 || true
 update-desktop-database -q /usr/share/applications || true

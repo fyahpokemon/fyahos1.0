@@ -33,6 +33,9 @@ paso "Bluetooth para todo tipo de dispositivos (teclados, ratones, mandos, auric
 bash "$SRC/system/bluetooth.sh"
 systemctl restart bluetooth.service 2>/dev/null || true
 
+paso "Arranque limpio (sin menú de GRUB)"
+bash "$SRC/system/arranque-limpio.sh"
+
 paso "FyahOS Optimizer y herramientas de juego"
 DESTDIR="" bash "$SRC/optimizer/install.sh"
 for f in kglobalshortcutsrc plasmaparc; do install -m644 "$SRC/theme/xdg/$f" "/etc/xdg/$f" 2>/dev/null || true; done
