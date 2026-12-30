@@ -1,24 +1,41 @@
 #!/usr/bin/env bash
-# FyahOS — volumen de 2 en 2 y siempre en número par (servicio de usuario fyahos-volumen).
+# FyahOS — volumen de 2 en 2 y siempre en número par: 0, 2, 4, 6, 8… (servicio de usuario fyahos-volumen)
 # · Teclas de volumen y rueda del icono de sonido: pasos del 2 % (plasmaparc VolumeStep=2)
-# · Si el volumen queda impar (p. ej. al arrastrar la barra), se ajusta al par más cercano
-#   en la dirección del cambio.
+# · Si el volumen queda impar (por empezar en impar, al arrastrar la barra, un dispositivo nuevo…),
+#   se lleva al par siguiente en la dirección del cambio: bajando 75 → 74, subiendo 75 → 76.
+# Funciona con pactl (avisos instantáneos) o, si no está instalado, con wpctl (WirePlumber).
 set -u
-KW=$(command -v kwriteconfig6) && KR=$(command -v kreadconfig6) && \
-  [[ "$($KR --file plasmaparc --group General --key VolumeStep)" == 2 ]] || \
-  { [[ -n "${KW:-}" ]] && $KW --file plasmaparc --group General --key VolumeStep 2; }
-command -v pactl >/dev/null || exit 0
-vol() { pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | grep -o '[0-9]*%' | head -1 | tr -d %; }
-prev=$(vol); prev=${prev:-0}
+if command -v kwriteconfig6 >/dev/null && \
+   [[ "$(kreadconfig6 --file plasmaparc --group General --key VolumeStep 2>/dev/null)" != 2 ]]; then
+  kwriteconfig6 --file plasmaparc --group General --key VolumeStep 2
+fi
+
+if command -v pactl >/dev/null && pactl info >/dev/null 2>&1; then
+  leer() { pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | grep -o '[0-9]\+%' | head -1 | tr -d %; }
+  poner() { pactl set-sink-volume @DEFAULT_SINK@ "$1%"; }
+  MODO=pactl
+elif command -v wpctl >/dev/null; then
+  leer() { wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | awk '/Volume:/{printf "%.0f", $2 * 100}'; }
+  poner() { wpctl set-volume @DEFAULT_AUDIO_SINK@ "$(awk -v v="$1" 'BEGIN{printf "%.2f", v / 100}')"; }
+  MODO=wpctl
+else
+  sleep 30; exit 1   # el sonido aún no está listo: systemd lo reintenta
+fi
+
+prev=$(leer); prev=${prev:-0}
 par() {
-  local v; v=$(vol); [[ "$v" =~ ^[0-9]+$ ]] || return
+  local v; v=$(leer); [[ "$v" =~ ^[0-9]+$ ]] || return 0
   if (( v % 2 )); then
     if (( v > prev )); then v=$((v + 1)); else v=$((v - 1)); fi
-    pactl set-sink-volume @DEFAULT_SINK@ "${v}%"
+    poner "$v"
   fi
   prev=$v
 }
 par
-pactl subscribe 2>/dev/null | while read -r ev; do
-  [[ "$ev" == *"'change' on sink #"* || "$ev" == *"'change' on server"* ]] && par
-done
+if [[ $MODO == pactl ]]; then
+  pactl subscribe 2>/dev/null | while read -r ev; do
+    [[ "$ev" == *"'change' on sink #"* || "$ev" == *"'change' on server"* ]] && par
+  done
+else
+  while sleep 0.3; do par; done
+fi

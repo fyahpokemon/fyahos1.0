@@ -15,7 +15,7 @@ curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/main" | tar -xz 
 SRC=$(find "$TMP" -mindepth 1 -maxdepth 1 -type d | head -1)
 
 paso "Paquetes necesarios"
-apt-get install -y -q ethtool python3-dbus libnotify-bin >/dev/null 2>&1 || echo "  (ethtool no disponible; se sigue sin él)"
+apt-get install -y -q ethtool python3-dbus libnotify-bin pulseaudio-utils >/dev/null 2>&1 || echo "  (ethtool no disponible; se sigue sin él)"
 
 paso "Archivos del sistema (red, servicios, instalador con doble clic, prioridades)"
 find "$SRC/system/overlay" -name '.gitkeep' -delete 2>/dev/null
@@ -61,6 +61,12 @@ if [[ -n "$U" && "$U" != root ]]; then
   fi
   # Volumen de 2 en 2
   command -v kwriteconfig6 >/dev/null && sudo -u "$U" HOME="$H" kwriteconfig6 --file plasmaparc --group General --key VolumeStep 2
+  # Servicios de usuario nuevos o actualizados: en marcha ya, sin cerrar sesión
+  UID_U=$(id -u "$U")
+  if [[ -d /run/user/$UID_U ]]; then
+    sudo -u "$U" XDG_RUNTIME_DIR=/run/user/$UID_U systemctl --user daemon-reload 2>/dev/null
+    sudo -u "$U" XDG_RUNTIME_DIR=/run/user/$UID_U systemctl --user restart fyahos-volumen.service fyahos-bluetooth-rapido.service 2>/dev/null || true
+  fi
   # Límites de FPS por juego de versiones antiguas (ahora manda siempre el Optimizer)
   rm -f "$H"/.config/fyahos/juegos/*.conf "$H/.config/fyahos/ultimo-fps"
   # Steam: fyah-juego en todos los juegos y descargas rápidas (si Steam está abierto, al cerrarlo)
